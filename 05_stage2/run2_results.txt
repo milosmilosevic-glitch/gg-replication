@@ -1,0 +1,34 @@
+Run 2: Stacked DiD - Nonattainment x Bank Regulatory Oversight
+
+== Stacked estimation sample ==
+Observations (cohort-county-years): 234757
+Unique counties:                    2489
+Cohorts:                            12
+Unique treated counties:            235
+Unique control counties:            2254
+
+== Cohorts (treatment year | treated | controls) ==
+2004 | 143 | 2089
+2005 | 26 | 2084
+2007 | 7 | 2006
+2009 | 6 | 2000
+2010 | 9 | 1987
+2011 | 3 | 1971
+2012 | 5 | 1965
+2013 | 10 | 1952
+2015 | 1 | 1971
+2017 | 5 | 1971
+2018 | 11 | 1983
+2021 | 9 | 1965
+
+== High Oversight ==
+Sample median of cohort-county pre-period medians of Bank Regulatory Oversight:       0
+Share of cohort-counties with High Oversight = 1: 0.409777
+
+== Model: DV = CAA Emissions (t+1); FE cohort x county, cohort x year; SE clustered by cohort-county ==
+Nonattain:                 coef = -8.60607, SE = 2.77991, p = 0.00196506
+Nonattain x High Oversight: coef = 7.66692, SE = 2.99447, p = 0.0104624
+Implied Nonattain | High Oversight = 1: coef = -0.939152, SE = 1.12802, p = 0.405096
+Observations used: 234508
+R-squared (overall): 0.913973
+t degrees of freedom for p-values: 23929

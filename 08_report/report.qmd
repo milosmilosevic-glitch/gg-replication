@@ -1,0 +1,260 @@
+---
+title: "Reproducing and Verifying Gallemore and Giese (2026) with an AI Model"
+subtitle: "Doctoral Accounting Research Seminar, WU Vienna — Track A (empirical)"
+author: "Milos Milosevic"
+date: "2026-11-29"
+format:
+  pdf:
+    toc: false
+    number-sections: true
+    colorlinks: true
+  docx:
+    number-sections: true
+---
+
+<!-- DRAFT 2026-11-29. Numbers are copied from the aggregate files named in each table note; the independent check compares them line by line. No numbers come from data files outside the project folder. -->
+
+# Introduction and research question
+
+Gallemore and Giese (2026) study whether bank regulatory oversight spills over into environmental enforcement. Their setting is the designation of US counties as being in nonattainment status (NAS) under the Clean Air Act. A NAS designation tightens environmental enforcement, and industrial emissions fall. The authors ask whether this effect depends on how strongly local lenders are exposed to severe bank enforcement actions (SEAs). Their preferred specification, Table 3, column 2, shows a negative effect of NAS on Clean Air Act emissions per capita in low-oversight counties (−7.299) and a positive interaction with *High Oversight* of about the same size (6.231). The sum of the two is small and insignificant (p = .180). The authors describe it as "negative, economically small, and not statistically significant" and translate the coefficients into a 31 % emission reduction under low oversight that shrinks to 4.5 % under high oversight (footnote 15).
+
+This report reproduces that single estimate and asks a second question: **how far does an AI model get when it has to rebuild the specification from the written description alone, and where exactly does it go wrong?** The neutral research question given to the model was: "Does exposure to bank regulatory oversight moderate the effect of nonattainment designation on county-level industrial emissions?"
+
+The work follows a pre-registered design (approved proposal, thresholds and stress test fixed before any estimation). It has three layers:
+
+1. **Stage 1 (reference run):** original data, original code. This tells us whether the published number can be reproduced at all and with which data vintages.
+2. **Stage 2 (AI reimplementation):** the same data, new code written by Claude Opus 5.5 in claude.ai. Run 1 was blind (specification sheet only). Run 2 added the full paper and asked the model to review its own Run 1 code. Because the data are identical to Stage 1, any difference between Stage 2 and Stage 1 is a difference in code.
+3. **Diagnosis and stress test:** a switch-by-switch decomposition of the Stage 2 deviations, and one pre-registered robustness test of the published result.
+
+The main findings are short. The published estimate reproduces closely with the original code. The blind AI run reproduces the main effect but loses the interaction. With the paper in hand, the AI recovers the interaction and the insignificant sum. The diagnosis traces both remaining gaps to two design details that the paper's main text and Appendix B do not state: how pre-period exposure is aggregated, and how a treatment event is dated. The stress test supports the published result.
+
+# Paper and focal target
+
+## Design
+
+The model is a stacked difference-in-differences design in the spirit of Cengiz et al. (2019); see also Baker, Larcker and Wang (2022) on why stacking avoids the bias of staggered two-way fixed effects. Every calendar year with new NAS designations forms a cohort. Each cohort data set contains the counties switching into NAS in that year and the never-treated counties, observed from five years before to five years after the event. The cohort data sets are appended.
+
+The dependent variable is Clean Air Act emissions from the Toxics Release Inventory, scaled by population, measured in t+1. *Nonattain* equals one for treated counties from the event year onwards. *High Oversight* equals one if a county's exposure to SEA-sanctioned lenders in the pre-event period is above the sample median. Exposure is computed from CRA small-business lending weights. The regression includes *Nonattain*, *Nonattain × High Oversight*, the required lower-level terms, five lagged county controls (GDP growth, unemployment, labor force, population growth, per capita income), cohort×county and cohort×year fixed effects, and standard errors clustered at the cohort-county level. Continuous variables are winsorized at the 1st and 99th percentiles.
+
+## Focal target and checkpoints
+
+@tbl-target lists the published values that every stage is compared against. The sample checkpoints come from Table 1, Panel A.
+
+| Quantity | Published |
+|---|---|
+| *Nonattain* | −7.299 (SE 2.351) |
+| *Nonattain × High Oversight* | 6.231 (SE 2.475) |
+| Sum (1)+(2), F-test | −1.068, p = .180 |
+| N (stacked) / counties | 251,008 / 2,389 |
+| R² | 0.915 |
+| Sample steps (county-years / counties) | 56,972 / 2,718 → 52,571 / 2,557 → 50,358 / 2,551 |
+| Counties ever in NAS / with a switch into NAS | 565 / 292 |
+
+: Focal target, Table 3, column 2, and sample checkpoints of Table 1 {#tbl-target}
+
+## Why this paper
+
+The design has many steps between raw data and estimate: ten data sources, two of them licensed, a lending-weighted exposure measure, a cohort construction and a median split. Each step is described in a sentence or two in the paper. This makes the paper a good test of whether a written description is enough to rebuild a result. The authors publish their code, so the original pipeline gives a clean reference. A knowledge test on 28 October 2026 (claude.ai, incognito, Opus 5.5) found no retrievable knowledge of the paper in the model.
+
+# Verification design
+
+## Thresholds
+
+The thresholds in @tbl-thresholds were fixed in the proposal before any estimation. Significance levels are p < .01, < .05, < .10 and ≥ .10. The inference row applies separately to both coefficients. For the sum, only the side of .10 is checked, because the published p is .180.
+
+| Checkpoint | Reproduced | Partially reproduced | Diverged |
+|---|---|---|---|
+| Sample (N) | within ±1 % | 1–5 % off | > 5 % off |
+| Coefficients | same sign, within ±10 % | same sign, > 10 % off | sign change |
+| Inference | same significance level | one level off | interaction insignificant at 10 % |
+
+: Pre-registered verification thresholds {#tbl-thresholds}
+
+The verdict in each row is mine, not the AI tool's. Where my judgement departs from the mechanical rule, both are reported.
+
+## The two runs
+
+Both runs took place in claude.ai on 26 November 2026: incognito chat, web search and all plugins and skills off, model Claude Opus 5.5, effort "high" (extended thinking). Each run was a single message without follow-up. Prompts, the specification sheet and all outputs were frozen with SHA-256 hashes before and after each run. The returned scripts were executed unchanged; no run needed a manual fix.
+
+The run inputs were themselves prepared with AI support, which matters because one model wrote part of what another model was tested on. Claude (Fable 5.2, in a separate claude.ai project) drafted the specification sheet and both prompts from the paper's text. I revised them, had them reviewed by an independent agent (the Run 2 prompt twice), and froze them. The sheet deliberately contained nothing known only from the authors' code.
+
+- **Run 1 (blind)** received the research question, the variable definitions of Appendix B, the design in words and the schema of the county-year panel file (43 variables) that the authors' code writes just before stacking. It did not receive the title, the hypothesis, any result or the paper. Section 4 of the specification sheet described the state of the file (lead already built, filters applied, winsorizing done). Without it, preprocessing differences would have been blamed on the model. This disclosure goes beyond the paper and is reported in the Integrity Appendix.
+- **Run 2** received the full paper, the frozen specification sheet and the unchanged Run 1 script. The model was told to revise only what the paper supports, to log every change with the supporting passage, and to classify each change as a contradiction of the sheet, a contradiction of the paper, a silent point, or an implementation error. It was not allowed to hard-code any number from the paper.
+
+## Separating paper gaps from AI errors
+
+Before Run 1, I listed seven points on which the paper's text, and therefore the specification sheet, is silent or ambiguous (@tbl-gaps). The pre-registered rule is: a deviation that traces back to one of these points is a *documentation gap of the paper*; a choice that contradicts an explicit statement of the sheet or the prompt is an *AI error*. The list rests on a reading of the authors' code that AI support tools (Claude in a claude.ai project and Claude Code) did for me; Claude Code also drafted gaps 5 to 7, which I approved before Run 1. The line between gap and error is therefore pre-specified but not independent of the answer. @sec-discussion returns to this.
+
+| Gap | What the text leaves open | Authors' code |
+|---|---|---|
+| 1 | Aggregation of pre-period exposure; sample for the median | median of pre-years per unit; median over all rows of the full stack (= 0) |
+| 2 | Missing years in the look-back; repeated switches | see gap 6 |
+| 3 | Further sample restrictions (no pre-period, singletons) | sample defined by `e(sample)` of the full-stack regression |
+| 4 | Winsorizing of exposure; repeated on the stack? | county-year panel only |
+| 5 | Lower-level terms of the interaction | includes *Post × High* |
+| 6 | Event = switch against previous observation, or five observed clean years? | previous observation; cohorts from 2000 |
+| 7 | Controls must be observed in the cohort year? | yes |
+
+: Documentation gaps fixed before Run 1 {#tbl-gaps}
+
+# Stage 1: reference run with the original code
+
+## Data and interventions
+
+I downloaded all data in November 2026, partly by hand and partly with download scripts written by Claude Code and run by me; Claude Code itself downloaded the archived BLS files with my permission. Licensed data were exported with my own credentials. The authors' package runs from raw data to tables in four steps (an R import script and three Stata do-files). Running it needed the following interventions, all logged:
+
+- The processing do-file and the test do-file stop at a marked `exit` once the inputs for Table 3 are written. Later parts need proprietary files (for example OCC office locations) or packages that the package does not list. The skipped code is left in place unchanged.
+- The master file got new paths, absolute calls of the R and do-files, and a stop if the R step fails. The original master file does not check the R return code, so a failed R step would go unnoticed and old intermediate files would be used.
+- Missing Stata and R packages were installed beforehand by Claude Code on my instruction (versions in the log), because the master file would try to install some of them itself and does not install `egenmore`, which the active code needs.
+
+Several data vintages differ from the authors'. The EPA has added columns to the TRI files, and the raw panel has five county-years more than published. Current BLS labour-force files report Connecticut by planning region, so archived versions were used. The FDIC deposit data came from the API rather than bulk files. The SEA data come from S&P Capital IQ Pro without a bank identifier; I matched them to Federal Reserve IDs through a separate screener export, using a preparation script written by Claude Code. 3,204 SEAs match the Call Report map, against 3,201 in the paper.
+
+## Results
+
+The run finished without error on 26 November 2026. @tbl-stage1 compares it with the published values.
+
+| Quantity | Published | Stage 1 | Deviation | Verdict |
+|---|---|---|---|---|
+| N | 251,008 | 251,051 | +0.0 % | Reproduced |
+| Counties | 2,389 | 2,388 | −1 county | checkpoint |
+| *Nonattain* | −7.299 (2.351) | −7.416 (2.371) | −1.6 % | Reproduced |
+| *Nonattain*: significance | *** | *** (p .0018) | — | Reproduced |
+| *Nonattain × High* | 6.231 (2.475) | 6.480 (2.488) | +4.0 % | Reproduced |
+| *Nonattain × High*: significance | ** | *** (p .0092) | one level | Partially (rule); reproduced in substance (my judgement) |
+| Sum, p-value | −1.068, .180 | −0.935, .229 | same side of .10 | Reproduced |
+| R² | 0.915 | 0.915 | 0.0 % | — |
+
+: Stage 1 against the published result (source: `07_comparison/comparison_table_stage1_verdicts.md`) {#tbl-stage1}
+
+The sample checkpoints match closely. The county-year counts are 56,977 → 52,580 → 50,368 against 56,972 → 52,571 → 50,358; the county counts (2,718, 2,557, 2,551) are identical. Counties ever in NAS (591 in the raw panel, 565 after the 1999 filter), 292 switching counties and 332 NAS shocks (173 of them in 2004) match exactly. The surplus of county-years (+5, +9, +10, and +43 in the stacked sample) is consistent with newer data vintages; the five extra TRI rows explain only the first step. The authors' comprehensive log file (run 24 August 2026), obtained late in the project, confirms this step by step (`03_stage1/authors_log_comparison.md`): shocks by year, treated county-years, not-yet-treated rows and the 7,308 `alt_control` rows match exactly, and the +10 county-years of the panel sit in 2019–2021 and carry through to +43 control rows and +4 clusters in the stack. I attribute the small coefficient differences to data vintages (TRI, BLS, SEA matching), not to the pipeline, because the code is the authors' own.
+
+The only rule-based deviation is the significance level of the interaction: p = .0092 against a published p of about .012, a difference of roughly 0.003 across the .01 line. The coefficient and the standard error move by 4.0 % and 0.5 %. I keep both readings and discuss the threshold in @sec-discussion.
+
+Reading the code also turned up several steps that the paper does not describe. The most relevant for the focal target: the median that defines *High Oversight* is taken over all rows of the full stack and is 0. A county is therefore "high" if its median exposure over the pre-years is positive, which means positive exposure in at least about half of the pre-years. In addition, units without pre-period observations drop out, and the estimation sample is the `e(sample)` of a first regression. Further steps sit in the data preparation: pollutants are kept only if reported in all 25 years, extreme year-on-year changes are filtered out, and the CRA join ignores the agency code and drops duplicated bank-county-years. The Integrity Appendix lists all 23 code-review findings; besides undocumented steps, they include package issues (for example the unchecked R step) and points on inference.
+
+# Stage 2: AI reimplementation
+
+## Run 1 (blind)
+
+The model answered within four minutes with a 254-line R script and a list of its own choices. On the open points it chose a treatment event with five observed clean pre-years (gap 6), the mean of pre-period exposure with one median (0.021) across cohort-county units (gaps 1 and 4), and the inclusion of *Post × High* (gap 5). It defined controls as counties never in NAS in any year, although the sheet says counties that "never switch into nonattainment status". This was not a slip: the model listed the switch reading in its answer and rejected it because it would admit counties in NAS throughout the panel. Under the pre-registered rule it is still an AI error, because it contradicts an explicit statement of the sheet.
+
+## Run 2 (with the paper)
+
+Run 2 made four substantive changes and one technical change, each with a supporting passage and a classification:
+
+- **CHANGE 1** restricts the panel to 1999–2021. The model classified this as consistent with the sheet and contradicting the paper only if later rows exist.
+- **CHANGE 2** redefines controls as counties without a switch into NAS. The model classified the Run 1 rule as contradicting both the sheet and the paper, which matches my classification.
+- **CHANGE 3** replaces the mean of pre-period exposure by the median, citing footnote 13 ("positive median value"). The pooled median becomes 0, and the share of high-oversight units falls from 0.50 to 0.41.
+- **CHANGE 4** fixes an ordering problem the model found in its own code, where the median was computed before a safety drop. It classified this as an implementation error.
+
+The model left the treatment rule unchanged. It did, however, list unobserved pre-years and repeated events among the ambiguous points and stated its choice. It also stated that `fixest` keeps singletons by default. In fact `fixest` (version 0.14.2) removed 249 singleton observations in Run 2. The claim is wrong but has no effect on the estimate.
+
+## Results
+
+@tbl-stage2 is the central comparison of the original and the independently reconstructed results. Verdicts for the runs use Stage 1 as reference, because the data are the same and only the code differs.
+
+| Quantity | Published | Stage 1 | Run 1 | Verdict Run 1 | Run 2 | Verdict Run 2 |
+|---|---|---|---|---|---|---|
+| N | 251,008 | 251,051 | 209,223 (−16.7 %) | Diverged | 234,508 (−6.6 %) | Diverged |
+| Treated / control counties^a^ | 292 / — | 292 / 2,096 | 235 / 1,981 | — | 235 / 2,254 | — |
+| Cohorts | — | 13 | 12 | — | 12 | — |
+| *Nonattain* | −7.299 (2.351) | −7.416 (2.371) | −8.046 (3.062), −8.5 % | Reproduced | −8.606 (2.780), −16.1 % | Partially |
+| *Nonattain*: p | < .01 | .0018 | .0086 | Reproduced | .0020 | Reproduced |
+| *Nonattain × High* | 6.231 (2.475) | 6.480 (2.488) | 3.325 (4.062), −48.7 % | Partially | 7.667 (2.994), +18.3 % | Partially |
+| *Nonattain × High*: p | < .05 | .0092 | .413 | Diverged | .0105 | Partially (rule); reproduced in substance |
+| Sum, p-value | −1.068, .180 | −0.935, .229 | −4.721, .085 | Diverged | −0.939, .405 | Reproduced |
+| R² | 0.915 | 0.915 | 0.913 | — | 0.914 | — |
+
+: Original vs. independently reconstructed result (sources: `07_comparison/comparison_table_stage1_verdicts.md`, `05_stage2/run1_results.txt`, `run2_results.txt`, verdict files in `05_stage2/comparison_run*/`). Percentages are deviations from Stage 1, signed as the coefficient moves (−16.1 % for *Nonattain* means more negative). ^a^ Stage 1 counts come from the estimation sample; Run 1 and Run 2 counts are as printed by the scripts, before singleton removal, which is why @tbl-diag shows 1,951 and 2,222 controls for the same runs. {#tbl-stage2}
+
+Run 1 gets the environmental effect right in sign, size and significance. It loses the result the paper is about: the interaction halves, its standard error grows by 63 %, and it is far from significant. The sum turns significant at 10 %, which would suggest that NAS reduces emissions even in high-oversight counties, the opposite of the authors' reading.
+
+Run 2 recovers the substance. The interaction is significant at 5 % and the sum is insignificant, as in the paper. The coefficients are 16–18 % larger in absolute value than Stage 1, and the sample is 6.6 % smaller. Under the thresholds this is a partial reproduction of the coefficients and a divergent sample.
+
+# Diagnosis: where do the deviations come from?
+
+The Stage 2 scripts were not corrected. Instead, a separate analysis script (written with Claude Code as a support tool and run by me) has eight switches, each of which sets one design step either to the AI's choice or to the authors' code: period, shock definition, control definition, controls observed in the cohort year, winsorized or raw exposure, mean or median, basis of the threshold, and sample construction. Fifteen variants were run on the same panel file. Three of them serve as checks and reproduce the original numbers exactly: the Run 1 settings give Run 1, the Run 2 settings give Run 2, and the authors' settings give Stage 1 (N 251,051; interaction 6.4805, SE 2.4875). Before the real run, Claude Code tested the script on invented data against the authors' Stata code. @tbl-diag shows the variants that matter.
+
+| Variant | N | Treated / controls | *Nonattain* | *Nonattain × High* (p) | Sum (p) |
+|---|---|---|---|---|---|
+| Run 1 (R1) | 209,223 | 235 / 1,951 | −8.05 | 3.32 (.413) | −4.72 (.085) |
+| R1 + median of pre-years | 209,223 | 235 / 1,951 | −8.59 | 7.85 (.009) | −0.74 (.515) |
+| R1 + controls = no switch | 234,508 | 235 / 2,222 | −7.59 | 2.27 (.590) | −5.33 (.090) |
+| Run 2 (R2) | 234,508 | 235 / 2,222 | −8.61 | 7.67 (.010) | −0.94 (.405) |
+| R2 + authors' shock definition | 256,027 | 292 / 2,222 | −7.45 | 6.51 (.009) | −0.94 (.224) |
+| R2 + controls observed in cohort year | 229,845 | 235 / 2,096 | −8.57 | 7.64 (.011) | −0.93 (.410) |
+| Authors' settings (AU) | 251,051 | 292 / 2,096 | −7.42 | 6.48 (.009) | −0.94 (.229) |
+
+: Decomposition of the Stage 2 deviations (source: `05_stage2/diagnosis/diagnosis_results.csv`; counties counted in the estimation sample) {#tbl-diag}
+
+Three findings stand out.
+
+**Run 1 loses the interaction through one choice.** Replacing the mean of pre-period exposure by the median, and changing nothing else, moves the interaction from 3.32 to 7.85 (p .009) and the sum back to insignificance. With the mean, the threshold is 0.021 and half of all units are "high"; a single year of strong exposure can be enough. With the median, the threshold is 0, and a unit is "high" only if exposure is positive in at least about half of the pre-years (38 % of units in this variant). The two splits sort different counties into the high group, and only the second carries the published result. The AI error in the control definition does not explain the loss: correcting it alone weakens the interaction further (2.27).
+
+**Run 2's remaining gap comes from the shock definition.** With the authors' rule (switch against the previous observation, cohorts from 2000), the treated group grows from 235 to 292 counties and from 12 to 13 cohorts. The coefficients move to −7.45 and 6.51, within 0.5 % of Stage 1. The paper defines treated counties as those "not designated as having nonattainment status in the prior five years". The AI's literal reading of this rule requires five observed clean years and drops early switchers and counties with gaps in the panel. The second rule, controls observed in the cohort year (gap 7), explains the remaining difference in N and in the number of controls but hardly moves the coefficients.
+
+**Several choices have no effect.** Winsorizing exposure or not, the basis of the threshold (units or all rows of the full stack), defining the sample through a first regression, and the sample period all leave the estimates unchanged to the reported digits. With a median of zero, the threshold is the same on every basis.
+
+@tbl-errors sorts all deviations into the pre-registered categories.
+
+| Category | Run 1 | Run 2 | Effect on the focal estimate |
+|---|---|---|---|
+| Documentation gap 1 (aggregation) | mean | median (from fn. 13) | decisive for Run 1 |
+| Documentation gap 6 (shock dating) | five observed clean years | unchanged, flagged as ambiguous | main source of Run 2's gap |
+| Documentation gap 7 (controls in cohort year) | not required | not required | N and controls only |
+| Documentation gaps 3, 4, 5 | own choices | unchanged | none |
+| AI error (pre-registered rule): control definition contradicts sheet | never in NAS | corrected (CHANGE 2) | small, opposite direction |
+| Other model error: implementation order | present | corrected (CHANGE 4) | none |
+| Other model error: false claim about `fixest` singletons | — | present | none |
+
+: Classification of deviations. "Other model errors" fall outside the pre-registered definition, which covers only contradictions of the sheet or the prompt. {#tbl-errors}
+
+The pattern is consistent. The errors that are clearly the model's own have little or no effect on the estimate. The deviations that matter occur where the main text leaves a design step open. With the paper attached, the model closed one of these gaps through a footnote. It noticed the other, but chose the literal reading of the text.
+
+# Stress test
+
+The authors' control group consists of counties without a *switch* into NAS. Counties that are in NAS throughout the sample or only leave it are therefore controls, although they are under continuing Clean Air Act enforcement. The pre-registered test re-estimates Table 3, column 2 without control counties that were in NAS in any sample year. The *High Oversight* split is kept fixed. The pre-registered precondition was at least 50 affected control counties; otherwise the 2004 cohort would have been dropped instead.
+
+211 of 2,096 control counties were in NAS at some point, so the main variant applies. These counties are not spread evenly: 75 % of their cohort-county units are high oversight, against 41 % for the other controls. A bias was therefore plausible in principle. @tbl-stress shows the result.
+
+| | Stage 1 | Without ever-NAS controls |
+|---|---|---|
+| N / counties | 251,051 / 2,388 | 223,989 (−10.8 %) / 2,177 (−8.8 %) |
+| *Nonattain* | −7.416 (p .0018) | −7.401 (p .0019) |
+| *Nonattain × High* | 6.480 (SE 2.488, p .0092) | 6.572 (SE 2.497, p .0085) |
+| 95 % CI of the interaction | [1.60, 11.36] | [1.68, 11.47] |
+| Sum (p) | −0.935 (.229) | −0.830 (.288) |
+
+: Stress test (source: `06_stresstest/stresstest_results_stage1.csv`) {#tbl-stress}
+
+The interaction keeps its sign, reaches 101 % of the Stage 1 value and stays significant at 1 %. Under the pre-registered reading (same sign, at least 50 % of the Stage 1 value, significant at 10 %), the result **holds**. Dropping the ever-NAS controls costs 10.8 % of the sample and changes nothing material. Run 1 happens to apply the same control rule as the stress test, though on a different sample (other treated units and cohorts). The diagnosis shows that this rule is not what costs Run 1 its interaction, which fits the stress-test result.
+
+The precondition also decided against the alternative test. Had fewer than 50 control counties been affected, the 2004 cohort would have been dropped instead. That cohort holds 173 of 332 shocks (52 %) and dominates the estimate, so its influence remains an open question that the pre-registered test does not answer; the report notes it as a limitation rather than running an unregistered test.
+
+# Discussion {#sec-discussion}
+
+**What the reproduction shows.** The published estimate is reproducible from public and licensed sources with the authors' code, despite newer data vintages. The package has weaknesses (an unchecked R step, undeclared packages, raw data not fully specified, a silent `capture` around the entropy-balancing step), but none of them affects the focal estimate. The last one did bite in practice: in my run `ebalance` produced weights for only 11,221 rows of the full stack against 238,459 in the authors' log, without an error message. The entropy-balanced columns of my Stage 1 run are therefore not comparable with the published ones; column 2 is unweighted. The stress test supports the authors' control-group choice for this result.
+
+**What the AI reimplementation shows.** A blind reimplementation from a careful written description gets the main effect right and the moderation wrong. The deciding detail is not exotic: whether "exposure above the sample median in the pre-period" means the mean or the median over the pre-years. The two readings lead to different conclusions: under the mean the interaction stays positive but loses significance, and the sum turns significant. A reader of the main text and Appendix B cannot tell which one the authors meant; only footnote 13 points to it. With the full paper, the model found the footnote, changed its code and recovered the result. It did not resolve the dating of treatment events. Here the paper's text is ambiguous, although the table notes, which speak of a "switch from attainment to nonattainment", lean towards the authors' rule; a more careful reader could have taken that hint.
+
+**A limit of my own classification.** Gap 1 was pre-registered as a documentation gap of the paper. Strictly, the paper does give a hint: footnote 13 speaks of a "positive median value" in the pre-period. My specification sheet followed the main text and Appendix B and did not pass this hint on. Run 1's loss of the interaction therefore stems partly from how I wrote the sheet, not only from the paper. I keep the pre-registered classification, but the honest reading is: the main text and appendix are silent, a footnote implies the authors' choice, and the specification sheet left the point open by design. More generally, the list of gaps was compiled by someone who had read the authors' code. It was fixed before Run 1, but it is not independent of the answer.
+
+**Inference near thresholds.** The Stage 1 interaction is "partially reproduced" only because p moved from about .012 to .0092. The same happens to Run 2 (p .0105). A rule based on significance stars reacts to differences in p that carry no information (Gelman & Stern, 2006). Future pre-registrations should state inference thresholds on the confidence interval or the t-statistic rather than on star levels. A related caution applies to the authors' reading of the sum. They call it "economically small" and express it as a 4.5 % reduction. The point estimate supports that, but p = .180 only means that a zero effect is not rejected (Wasserstein & Lazar, 2016). In Stage 1 the sum is −0.935 with a standard error of 0.777 (`diagnosis_results.csv`, variant AU), so its 95 % confidence interval runs from about −2.46 to 0.59. A reduction of up to a third of the low-oversight effect cannot be ruled out, so "economically small" describes the point estimate, not the evidence. The introduction's phrase "generally insignificantly different from zero" is accurate.
+
+**Limitations.** The comparison rests on one model, one prompt per run and one execution of each script; another draw from the same model could choose differently on the open points. Data vintages differ from the authors', so Stage 1 is a reproduction with the authors' code, not a bit-for-bit copy. The authors' comprehensive log file arrived only after the Stage 1 verdicts; I used it to compare intermediate counts (all consistent with the vintage explanation), not to revise any verdict. The stress test leaves the weight of the 2004 cohort unexamined. The Integrity Appendix documents all interventions, data vintages, licence restrictions and the use of AI tools. Apart from the two runs under study, AI support was substantial. Claude (Fable 5.2, in a claude.ai project) reviewed parts of the authors' code and drafted the specification sheet and the prompts. It also wrote the stress-test do-file and the comparison script. Claude Code read the authors' code, prepared the runnable Stage 1 copy and installed packages. It also wrote the download, data-preparation, extraction and diagnosis scripts, and drafted this report. I made every decision and every verdict, and I ran all code that touches the data. No AI tool had access to the licensed data files; a few screenshots that showed licensed content are disclosed in the Integrity Appendix.
+
+# Conclusion
+
+Table 3, column 2 of Gallemore and Giese (2026) reproduces with the original code: both coefficients lie within about 4 % of the published values, the sample within 0.02 %, and the stress test holds. An AI model working blind from a written description reproduces the environmental effect but not the bank-oversight moderation. With the paper, the same model recovers the moderation. The decomposition shows that the decisive deviations sit in design steps that the main text does not state, while the model's genuine errors hardly matter. The practical lesson is for authors as much as for AI tools: a median split described in one sentence and settled in a footnote is enough to erase the central result of a paper.
+
+# References {.unnumbered}
+
+Baker, A. C., Larcker, D. F., & Wang, C. C. Y. (2022). How much should we trust staggered difference-in-differences estimates? *Journal of Financial Economics*, 144(2), 370–395.
+
+Cengiz, D., Dube, A., Lindner, A., & Zipperer, B. (2019). The effect of minimum wages on low-wage jobs. *Quarterly Journal of Economics*, 134(3), 1405–1454.
+
+Gallemore, J., & Giese, V. (2026). Unintended regulatory spillovers: The impact of bank regulatory oversight on environmental enforcement. *Journal of Accounting Research*. https://doi.org/10.1111/1475-679x.70088
+
+Gelman, A., & Stern, H. (2006). The difference between "significant" and "not significant" is not itself statistically significant. *The American Statistician*, 60(4), 328–331.
+
+Wasserstein, R. L., & Lazar, N. A. (2016). The ASA statement on p-values: Context, process, and purpose. *The American Statistician*, 70(2), 129–133.

@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/Documents/gg-data/**)",
+      "Edit(~/Documents/gg-data/**)",
+      "Write(~/Documents/gg-data/**)"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+variant R1 
+variant R1+median 
+variant R1+no_switch 
+variant R2 
+variant R2+shock_authors 
+variant R2+obs_g 
+variant R2+raw 
+variant R2+threshold_rows_full 
+variant R2+sample_authors 
+variant AU 
+variant AU-shock_ai5 
+variant AU-no_obs_g 
+variant AU-winsor 
+variant AU-threshold_units 
+variant AU-sample_ai 
+Error in signif(x, 6) : non-numeric argument to mathematical function
+Calls: [ -> [.data.table -> eval -> eval -> lapply -> FUN
+Execution halted

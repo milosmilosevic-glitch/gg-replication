@@ -1,0 +1,24 @@
+# Licensed data live outside this folder (~/Documents/gg-data). Safety net:
+*.dta
+*.xlsx
+*.csv
+# Exceptions for small aggregated outputs can be added explicitly, e.g.:
+# !07_comparison/*.csv
+# Aggregate results only (coefficients, SE, N, p-values), no micro data:
+!07_comparison/*.csv
+!06_stresstest/*.csv
+!05_stage2/**/*.csv
+.DS_Store
+.Rhistory
+.RData
+
+# Not part of the repository (decision 2026-12-01): third-party material not needed
+# to reproduce, the AI scratch folder, and the backup of the slides before the long notes
+01_paper/Gallemore_Giese_2026_JAR.pdf
+00_admin/Doctoral_Accounting_Research_Seminar_Slides.pdf
+00_admin/WU*.potx
+Claude outputs/
+09_slides/GG_replication_defence_short_notes.pptx
+
+# Office lock files
+~$*

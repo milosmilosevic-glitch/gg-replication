@@ -1,0 +1,1084 @@
+Extract of 20261126.log (aggregates only; list output is never shown)
+
+[line 680] . drop if to_drop==1
+(118 observations deleted)
+
+
+[line 760] . winsor2 contr*, replace
+
+
+[line 799] . keep if month==12
+(473,412 observations deleted)
+
+
+[line 832] . drop if obs>1 & n_employees<max_emp
+(6 observations deleted)
+
+
+[line 842] . drop if obs>1 & interest_income<max_int
+(93 observations deleted)
+
+
+[line 852] . drop if obs>1 & noninterest_expenses<max_exp
+(148 observations deleted)
+
+
+[line 894] . merge 1:1 rssdid year using "1_Input Files/Call Rep/operationalVars.dta"
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                        16,227
+        from master                     3,222  (_merge==1)
+        from using                     13,005  (_merge==2)
+
+    Matched                           141,661  (_merge==3)
+    -----------------------------------------
+
+
+[line 905] . keep if _merge==3
+(16,227 observations deleted)
+
+
+[line 920] . winsor2 nonint_exp2totalassets intinc2totalassets tier1_leverage, replace
+
+
+[line 1142] . drop if missing(rssdid)
+(2,717 observations deleted)
+
+
+[line 1151] . keep if total_loans_n_ml>0 & total_loans_n_ml !=.
+(1,334,179 observations deleted)
+
+
+[line 1252] . keep if ind_severe_enf==1
+(12,467 observations deleted)
+
+
+[line 1255] . keep if year>1998
+(0 observations deleted)
+
+
+[line 1258] . keep if year<2023
+(0 observations deleted)
+
+
+[line 1262] . count if missing(rssdid)
+  77
+
+
+[line 1483] . drop if missing(rssdid)
+(70 observations deleted)
+
+
+[line 1492] . count if missing(end_year)
+  452
+
+
+[line 1557] . keep if ind_severe_enf==1
+(105 observations deleted)
+
+
+[line 1560] . keep if year>1998
+(0 observations deleted)
+
+
+[line 1563] . keep if year<2023
+(0 observations deleted)
+
+
+[line 1567] . count if missing(rssdid)
+  723
+
+
+[line 3401] . drop if missing(rssdid)
+(701 observations deleted)
+
+
+[line 3409] . count if missing(end_year)
+  0
+
+
+[line 3439] . merge m:1 rssdid year using "1_Input Files/Bank Enforcement/Call_Rep_MAP"
+(variable rssdid was long, now double to accommodate using data's values)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                       172,716
+        from master                       702  (_merge==1)
+        from using                    172,014  (_merge==2)
+
+    Matched                             3,204  (_merge==3)
+    -----------------------------------------
+
+
+[line 3451] . keep if _merge==3
+(172,716 observations deleted)
+
+
+[line 3456] . keep if ind_call==1
+(0 observations deleted)
+
+
+[line 3461] . merge m:1 rssdid using "1_Input Files/SBL Data/sbl_MAP.dta"
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                         5,254
+        from master                     2,363  (_merge==1)
+        from using                      2,891  (_merge==2)
+
+    Matched                               841  (_merge==3)
+    -----------------------------------------
+
+
+[line 3473] . keep if _merge==3
+(5,254 observations deleted)
+
+
+[line 3498] . merge m:1 rssdid year using "1_Input Files/Call Rep/improvements_prelim.dta"
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                       141,068
+        from master                       104  (_merge==1)
+        from using                    140,964  (_merge==2)
+
+    Matched                               737  (_merge==3)
+    -----------------------------------------
+
+
+[line 3509] . keep if _merge == 3
+(141,068 observations deleted)
+
+
+[line 3766] . merge 1:1 ea_id using "1_Input Files/Bank Enforcement/EA_all_impr.dta", keepusing(
+> overall_impr overall_impr_20 overall_impr_30 overall_impr_4y overall_impr_2y ind_i
+> mpr_emp_nonin overall_impr_2 ind_hight1_pre ind_hight1_pre_med  ind_hight1_pre_20 
+> ind_hight1_pre_30 ind_hight1_pre_terc ind_lowt1_pre_terc ind_hight1_pre_med_4y ind
+> _hight1_pre_med_2y)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                           104
+        from master                       104  (_merge==1)
+        from using                          0  (_merge==2)
+
+    Matched                               737  (_merge==3)
+    -----------------------------------------
+
+
+[line 3781] . drop if _merge==2
+(0 observations deleted)
+
+
+[line 3830] . keep if year <=start_year+9
+(13 observations deleted)
+
+
+[line 3880] . merge m:1 rssdid year using "1_Input Files/Bank Enforcement/EA_formerge.dta"
+(variable rssdid was long, now double to accommodate using data's values)
+(variable year was int, now float to accommodate using data's values)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                       806,788
+        from master                   805,637  (_merge==1)
+        from using                      1,151  (_merge==2)
+
+    Matched                           114,704  (_merge==3)
+    -----------------------------------------
+
+
+[line 3893] . drop if _merge == 2
+(1,151 observations deleted)
+
+[line 4006] end of do-file
+
+[line 4048] . sum caa_releases_molweight caa_releases_rsei caa_releases
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+caa_releas~t |     56,977    13620.39    92063.34          0    6668099
+caa_releas~i |     45,504    268516.6     5467883          0   3.60e+08
+caa_releases |     56,977      846509     8978179          0   6.24e+08
+
+
+[line 4062] . unique county_fips_int
+Number of unique values of county_fips_int is  2718
+Number of records is  56977
+
+
+[line 4075] . merge 1:1 COUNTY_FIPS_int YEAR using "1_Input Files/EPA NAS/epa_nas.dta", keepusin
+> g(pw_PM pw_SD pw_OZ pw_LD pw_CM pw_ND)
+(variable YEAR was int, now double to accommodate using data's values)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                        51,546
+        from master                    42,449  (_merge==1)
+        from using                      9,097  (_merge==2)
+
+    Matched                            14,528  (_merge==3)
+    -----------------------------------------
+
+
+[line 4088] . drop if _merge==2
+(9,097 observations deleted)
+
+
+[line 4112] . unique county_fips_int if overall_nas==1
+Number of unique values of county_fips_int is  591
+Number of records is  7403
+
+
+[line 4129] . merge 1:1 county year using "1_Input Files/County Controls/county_employment_contr
+> ols.dta"
+(variable county was float, now double to accommodate using data's values)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                        49,303
+        from master                        47  (_merge==1)
+        from using                     49,256  (_merge==2)
+
+    Matched                            56,930  (_merge==3)
+    -----------------------------------------
+
+
+[line 4142] . drop if _merge ==2
+(49,256 observations deleted)
+
+
+[line 4150] . merge 1:1 county_fips year using "1_Input Files/County Controls/county_percapita_i
+> ncome_controls.dta"
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                        50,595
+        from master                     3,546  (_merge==1)
+        from using                     47,049  (_merge==2)
+
+    Matched                            53,431  (_merge==3)
+    -----------------------------------------
+
+
+[line 4162] . drop if _merge ==2
+(47,049 observations deleted)
+
+
+[line 4171] . merge 1:1 county_fips year using "1_Input Files/County Controls/county_population_
+> controls.dta"
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                        50,595
+        from master                     3,546  (_merge==1)
+        from using                     47,049  (_merge==2)
+
+    Matched                            53,431  (_merge==3)
+    -----------------------------------------
+
+
+[line 4183] . drop if _merge ==2
+(47,049 observations deleted)
+
+
+[line 4194] . tab count_digits
+
+count_digit |
+          s |      Freq.     Percent        Cum.
+------------+-----------------------------------
+          2 |         25        0.04        0.04
+          4 |      5,700       10.00       10.05
+          5 |     51,252       89.95      100.00
+------------+-----------------------------------
+      Total |     56,977      100.00
+
+
+[line 4212] . tab state_fips
+
+ state_fips |      Freq.     Percent        Cum.
+------------+-----------------------------------
+          1 |      1,588        2.79        2.79
+         10 |         75        0.13        2.92
+         11 |         25        0.04        2.96
+         12 |      1,464        2.57        5.53
+         13 |      3,021        5.30       10.84
+         15 |        100        0.18       11.01
+         16 |        720        1.26       12.28
+         17 |      2,111        3.71       15.99
+         18 |      2,117        3.72       19.70
+         19 |      2,240        3.93       23.64
+          2 |        293        0.51       24.15
+         20 |      1,426        2.50       26.65
+         21 |      2,047        3.59       30.25
+         22 |      1,381        2.42       32.67
+         23 |         77        0.14       32.81
+         24 |        558        0.98       33.79
+         25 |         64        0.11       33.90
+         26 |      1,691        2.97       36.87
+         27 |      1,764        3.10       39.97
+         28 |      1,687        2.96       42.93
+         29 |      2,105        3.70       46.63
+         30 |        450        0.79       47.42
+         31 |      1,118        1.96       49.38
+         32 |        368        0.65       50.02
+         33 |         46        0.08       50.11
+         34 |        105        0.18       50.29
+         35 |        332        0.58       50.87
+         36 |      1,476        2.59       53.46
+         37 |      2,109        3.70       57.17
+         38 |        521        0.91       58.08
+         39 |      2,115        3.71       61.80
+          4 |        363        0.64       62.43
+         40 |      1,109        1.95       64.38
+         41 |        712        1.25       65.63
+         42 |      1,543        2.71       68.34
+         44 |         25        0.04       68.38
+         45 |      1,113        1.95       70.34
+         46 |        629        1.10       71.44
+         47 |      2,020        3.55       74.99
+         48 |      3,742        6.57       81.56
+         49 |        473        0.83       82.39
+          5 |      1,521        2.67       85.06
+         50 |         54        0.09       85.16
+         51 |      2,462        4.32       89.48
+         53 |        739        1.30       90.78
+         54 |      1,043        1.83       92.61
+         55 |      1,633        2.87       95.48
+         56 |        395        0.69       96.17
+          6 |      1,165        2.05       98.21
+         72 |        247        0.43       98.65
+          8 |        730        1.28       99.93
+          9 |         40        0.07      100.00
+------------+-----------------------------------
+      Total |     56,952      100.00
+
+
+[line 4274] . merge m:1 state_fips year using "1_Input Files/County Controls/state_gdp_controls.
+> dta"
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                         1,117
+        from master                       272  (_merge==1)
+        from using                        845  (_merge==2)
+
+    Matched                            56,705  (_merge==3)
+    -----------------------------------------
+
+
+[line 4286] . drop if _merge ==2
+(845 observations deleted)
+
+
+[line 4311] . winsor2 contr_laborforce contr_uemprate contr_percapita_income contr_pop_gr contr_
+> gdpgr contr_population, replace
+
+
+[line 4357] . merge 1:1 county_fips year using "1_Input Files/SBL Data/sbl_in_counties.dta"
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                        27,416
+        from master                     4,602  (_merge==1)
+        from using                     22,814  (_merge==2)
+
+    Matched                            52,375  (_merge==3)
+    -----------------------------------------
+
+
+[line 4368] . drop if _merge==2
+(22,814 observations deleted)
+
+
+[line 4431] . drop if no_miss !=1
+(4,397 observations deleted)
+
+
+[line 4440] . unique county_fips_int
+Number of unique values of county_fips_int is  2557
+Number of records is  52580
+
+
+[line 4446] . drop if year<1999
+(2,212 observations deleted)
+
+
+[line 4451] . winsor2 f_*, replace
+
+
+[line 4459] . unique county_fips_int
+Number of unique values of county_fips_int is  2551
+Number of records is  50368
+
+
+[line 4465] . unique county_fips_int if overall_nas==1
+Number of unique values of county_fips_int is  565
+Number of records is  6674
+
+
+[line 4474] . merge m:1 county_fips year using "1_Input Files/Bank Enforcement/EA_county_lendw.d
+> ta", keepusing(sev_ea_lendw ind_severe_enf imp_score_lendw pre_hight1_lendw)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                        26,551
+        from master                       930  (_merge==1)
+        from using                     25,621  (_merge==2)
+
+    Matched                            49,438  (_merge==3)
+    -----------------------------------------
+
+
+[line 4486] . drop if _merge ==2
+(25,621 observations deleted)
+
+
+[line 4520] . tab year
+
+       YEAR |      Freq.     Percent        Cum.
+------------+-----------------------------------
+       1999 |      2,207        4.38        4.38
+       2000 |      2,241        4.45        8.83
+       2001 |      2,294        4.55       13.39
+       2002 |      2,205        4.38       17.76
+       2003 |      2,206        4.38       22.14
+       2004 |      2,207        4.38       26.52
+       2005 |      2,192        4.35       30.88
+       2006 |      2,179        4.33       35.20
+       2007 |      2,165        4.30       39.50
+       2008 |      2,148        4.26       43.77
+       2009 |      2,148        4.26       48.03
+       2010 |      2,159        4.29       52.32
+       2011 |      2,176        4.32       56.64
+       2012 |      2,178        4.32       60.96
+       2013 |      2,189        4.35       65.31
+       2014 |      2,200        4.37       69.68
+       2015 |      2,179        4.33       74.00
+       2016 |      2,183        4.33       78.34
+       2017 |      2,188        4.34       82.68
+       2018 |      2,190        4.35       87.03
+       2019 |      2,177        4.32       91.35
+       2020 |      2,177        4.32       95.67
+       2021 |      2,180        4.33      100.00
+------------+-----------------------------------
+      Total |     50,368      100.00
+
+
+[line 4567] . tab year if ind_nas_shock==1
+
+       YEAR |      Freq.     Percent        Cum.
+------------+-----------------------------------
+       2004 |        173       52.11       52.11
+       2005 |         27        8.13       60.24
+       2007 |         10        3.01       63.25
+       2009 |          9        2.71       65.96
+       2010 |         10        3.01       68.98
+       2011 |          3        0.90       69.88
+       2012 |         20        6.02       75.90
+       2013 |         13        3.92       79.82
+       2015 |          2        0.60       80.42
+       2016 |          1        0.30       80.72
+       2017 |          5        1.51       82.23
+       2018 |         49       14.76       96.99
+       2021 |         10        3.01      100.00
+------------+-----------------------------------
+      Total |        332      100.00
+
+
+[line 4593] . tab max_treat
+
+  max_treat |      Freq.     Percent        Cum.
+------------+-----------------------------------
+          0 |     43,752       86.86       86.86
+          1 |      6,616       13.14      100.00
+------------+-----------------------------------
+      Total |     50,368      100.00
+
+
+[line 4602] . tab never_treated
+
+never_treat |
+         ed |      Freq.     Percent        Cum.
+------------+-----------------------------------
+          0 |      6,616       13.14       13.14
+          1 |     43,752       86.86      100.00
+------------+-----------------------------------
+      Total |     50,368      100.00
+
+
+[line 4616] . tab min_shock_year
+
+min_shock_y |
+        ear |      Freq.     Percent        Cum.
+------------+-----------------------------------
+       2004 |      3,952       59.73       59.73
+       2005 |        598        9.04       68.77
+       2007 |        222        3.36       72.13
+       2009 |        207        3.13       75.26
+       2010 |        207        3.13       78.39
+       2011 |         69        1.04       79.43
+       2012 |        253        3.82       83.25
+       2013 |        249        3.76       87.02
+       2015 |         44        0.67       87.68
+       2017 |        112        1.69       89.37
+       2018 |        496        7.50       96.87
+       2021 |        207        3.13      100.00
+------------+-----------------------------------
+      Total |      6,616      100.00
+
+
+[line 4640] . tab not_yet
+
+    not_yet |      Freq.     Percent        Cum.
+------------+-----------------------------------
+          1 |      2,329      100.00      100.00
+------------+-----------------------------------
+      Total |      2,329      100.00
+
+
+[line 4651] . tab not_yet
+
+    not_yet |      Freq.     Percent        Cum.
+------------+-----------------------------------
+          0 |      4,287       64.80       64.80
+          1 |      2,329       35.20      100.00
+------------+-----------------------------------
+      Total |      6,616      100.00
+
+
+[line 4681]   2.         display `var'
+
+[line 4683]   4.         keep if (ind_nas_shock==1 & year ==`var') | (max_treat==0 & year ==`var
+> ') | (not_yet==1 & year ==`var')
+
+[line 4695]  14.                         display as text "save failed with r(`save_rc'); waiting
+>  2 seconds and retrying..."
+
+[line 4706]  23.         merge 1:1 county_fips year using "4_temp Files/nomatching_temp_stacking
+> .dta", keepusing(_weight)
+
+[line 4711] .         keep if _weight==1
+
+[line 4721]  34.                         display as text "save failed with r(`save_rc'); waiting
+>  2 seconds and retrying..."
+
+[line 4906]   2.         display `var'
+
+[line 4947] . tab ind_nas_shock
+
+ind_nas_sho |
+         ck |      Freq.     Percent        Cum.
+------------+-----------------------------------
+          0 |    560,038       99.80       99.80
+          1 |      1,100        0.20      100.00
+------------+-----------------------------------
+      Total |    561,138      100.00
+
+
+[line 4983] .         keep if year <= (group_id+ 5)
+(110,421 observations deleted)
+
+
+[line 4986] .         keep if year >= (group_id- 5)
+(191,459 observations deleted)
+
+
+[line 4990] . tab ind_nas_shock
+
+ind_nas_sho |
+         ck |      Freq.     Percent        Cum.
+------------+-----------------------------------
+          0 |    258,583       99.74       99.74
+          1 |        675        0.26      100.00
+------------+-----------------------------------
+      Total |    259,258      100.00
+
+
+[line 5000] . tab ind_nas_shock if overall_event_time<0
+
+ind_nas_sho |
+         ck |      Freq.     Percent        Cum.
+------------+-----------------------------------
+          0 |    124,168      100.00      100.00
+          1 |          1        0.00      100.00
+------------+-----------------------------------
+      Total |    124,169      100.00
+
+
+[line 5013] . tab ind_contaminated
+
+ind_contami |
+      nated |      Freq.     Percent        Cum.
+------------+-----------------------------------
+          1 |          1      100.00      100.00
+------------+-----------------------------------
+      Total |          1      100.00
+
+
+[line 5040] . drop if ind_contaminated ==1
+(6 observations deleted)
+
+
+[line 5081]   2.         display `var'
+
+[line 5104] . sum ebw
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+         ebw |     11,221    .0096248    .0690494   2.30e-08          1
+
+
+[line 5167] . reghdfe f_caarel2population  $triple_did $controls , absorb(county_fips#group_id  
+> group_id#year ) vce(cluster county_fips#group_id )
+(MWFE estimator converged in 5 iterations)
+note: treat_highov is probably collinear with the fixed effects (all partialled-out 
+note: treat is probably collinear with the fixed effects (all partialled-out values 
+note: post is probably collinear with the fixed effects (all partialled-out values a
+note: split_lendw_ea_pre is probably collinear with the fixed effects (all partialle
+
+HDFE Linear regression                            Number of obs   =    258,359
+Absorbing 2 HDFE groups                           F(   8,  25391) =      10.67
+Statistics robust to heteroskedasticity           Prob > F        =     0.0000
+                                                  R-squared       =     0.9153
+                                                  Adj R-squared   =     0.9060
+                                                  Within R-sq.    =     0.0020
+Number of clusters (county_fips#group_id) =     25,392Root MSE    =    12.8095
+
+                   (Std. err. adjusted for 25,392 clusters in county_fips#group_id)
+-----------------------------------------------------------------------------------
+                  |               Robust
+f_caarel2popula~n | Coefficient  std. err.      t    P>|t|     [95% conf. interval]
+------------------+----------------------------------------------------------------
+post_treat_highov |   6.134965   2.486597     2.47   0.014     1.261093    11.00884
+      post_highov |   .4119573   .1998031     2.06   0.039     .0203317    .8035829
+     treat_highov |          0  (omitted)
+       post_treat |  -7.049987   2.370315    -2.97   0.003    -11.69594   -2.404033
+            treat |          0  (omitted)
+             post |          0  (omitted)
+split_lendw_ea_~e |          0  (omitted)
+      contr_gdpgr |  -.0054177   .0162553    -0.33   0.739    -.0372791    .0264436
+   contr_uemprate |  -.4076373   .0533219    -7.64   0.000    -.5121513   -.3031233
+ contr_laborforce |   .2682768   1.192006     0.23   0.822    -2.068124    2.604677
+     contr_pop_gr |   .0555379   .0640605     0.87   0.386    -.0700244    .1811002
+contr_percapita~e |   1.251287   1.577631     0.79   0.428     -1.84096    4.343534
+            _cons |   -2.14098    20.5134    -0.10   0.917    -42.34842    38.06646
+-----------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+----------------------------------------------------------------+
+            Absorbed FE | Categories  - Redundant  = Num. Coefs |
+------------------------+---------------------------------------|
+   county_fips#group_id |     25392       25392           0    *|
+          group_id#year |       135           1         134     |
+----------------------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+
+
+[line 5216] . keep if e(sample)
+(893 observations deleted)
+
+
+[line 5230] . tabulate main_sample alt_control
+
+main_sampl |      alt_control
+         e |         0          1 |     Total
+-----------+----------------------+----------
+         0 |         0      7,308 |     7,308 
+         1 |   251,051          0 |   251,051 
+-----------+----------------------+----------
+     Total |   251,051      7,308 |   258,359 
+
+
+[line 5240] . reghdfe f_caarel2population  $triple_did $controls if main_sample ==1, absorb(coun
+> ty_fips#group_id  group_id#year ) vce(cluster county_fips#group_id )
+(MWFE estimator converged in 5 iterations)
+note: treat_highov is probably collinear with the fixed effects (all partialled-out 
+note: treat is probably collinear with the fixed effects (all partialled-out values 
+note: post is probably collinear with the fixed effects (all partialled-out values a
+note: split_lendw_ea_pre is probably collinear with the fixed effects (all partialle
+
+HDFE Linear regression                            Number of obs   =    251,051
+Absorbing 2 HDFE groups                           F(   8,  24716) =      12.40
+Statistics robust to heteroskedasticity           Prob > F        =     0.0000
+                                                  R-squared       =     0.9154
+                                                  Adj R-squared   =     0.9062
+                                                  Within R-sq.    =     0.0022
+Number of clusters (county_fips#group_id) =     24,717Root MSE    =    12.6393
+
+                   (Std. err. adjusted for 24,717 clusters in county_fips#group_id)
+-----------------------------------------------------------------------------------
+                  |               Robust
+f_caarel2popula~n | Coefficient  std. err.      t    P>|t|     [95% conf. interval]
+------------------+----------------------------------------------------------------
+post_treat_highov |   6.480499   2.487522     2.61   0.009     1.604807    11.35619
+      post_highov |   .2568612   .1973889     1.30   0.193     -.130033    .6437553
+     treat_highov |          0  (omitted)
+       post_treat |  -7.415539   2.370507    -3.13   0.002    -12.06187   -2.769204
+            treat |          0  (omitted)
+             post |          0  (omitted)
+split_lendw_ea_~e |          0  (omitted)
+      contr_gdpgr |   .0010247   .0163512     0.06   0.950    -.0310246    .0330739
+   contr_uemprate |  -.4279624   .0526842    -8.12   0.000    -.5312265   -.3246982
+ contr_laborforce |   .3116854   1.161285     0.27   0.788    -1.964503    2.587874
+     contr_pop_gr |   .0344497   .0647524     0.53   0.595    -.0924689    .1613683
+contr_percapita~e |   1.530437   1.618758     0.95   0.344    -1.642426    4.703301
+            _cons |  -5.591083   20.66844    -0.27   0.787    -46.10247    34.92031
+-----------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+----------------------------------------------------------------+
+            Absorbed FE | Categories  - Redundant  = Num. Coefs |
+------------------------+---------------------------------------|
+   county_fips#group_id |     24717       24717           0    *|
+          group_id#year |       135           1         134     |
+----------------------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+
+[line 5297] end of do-file
+
+[line 5341] . keep if main_sample==1
+(7,308 observations deleted)
+
+
+[line 5357] . unique county_fips_int
+Number of unique values of county_fips_int is  2388
+Number of records is  251051
+
+
+[line 5363] . unique county_fips_int if ind_nas_shock==1
+Number of unique values of county_fips_int is  292
+Number of records is  332
+
+
+[line 5370] . unique county_fips_int, by(year)
+Number of unique values of county_fips_int is  2388
+Number of records is  251051
+variable _Unique contains number of unique values of county_fips_int by year
+
+  +----------------+
+  | year   _Unique |
+  |----------------|
+  | 1999      1945 |
+  | 2000      2013 |
+  | 2001      2068 |
+  | 2002      2093 |
+  | 2003      2110 |
+  |----------------|
+  | 2004      2136 |
+  | 2005      2127 |
+  | 2006      2116 |
+  | 2007      2116 |
+  | 2008      2110 |
+  |----------------|
+  | 2009      2111 |
+  | 2010      1960 |
+  | 2011      1951 |
+  | 2012      1959 |
+  | 2013      2004 |
+  |----------------|
+  | 2014      2011 |
+  | 2015      1989 |
+  | 2016      1991 |
+  | 2017      1990 |
+  | 2018      1977 |
+  |----------------|
+  | 2019      1951 |
+  | 2020      1950 |
+  | 2021      1945 |
+  +----------------+
+
+
+[line 5407] . unique county_fips_int if overall_nas==1, by(year)
+Number of unique values of county_fips_int is  502
+Number of records is  20904
+variable _Unique contains number of unique values of county_fips_int by year
+
+  +----------------+
+  | year   _Unique |
+  |----------------|
+  | 1999       223 |
+  | 2000       219 |
+  | 2001       203 |
+  | 2002       197 |
+  | 2003       182 |
+  |----------------|
+  | 2004       354 |
+  | 2005       366 |
+  | 2006       358 |
+  | 2007       307 |
+  | 2008       304 |
+  |----------------|
+  | 2009       307 |
+  | 2010       213 |
+  | 2011       181 |
+  | 2012       199 |
+  | 2013       224 |
+  |----------------|
+  | 2014       214 |
+  | 2015       204 |
+  | 2016       168 |
+  | 2017       140 |
+  | 2018       183 |
+  |----------------|
+  | 2019       162 |
+  | 2020       159 |
+  | 2021       165 |
+  +----------------+
+
+
+[line 5444] . tabstat ind_nas_shock , by(year) s(sum)
+
+Summary for variables: ind_nas_shock
+Group variable: year (YEAR)
+
+    year |       Sum
+---------+----------
+    1999 |         0
+    2000 |         0
+    2001 |         0
+    2002 |         0
+    2003 |         0
+    2004 |       173
+    2005 |        27
+    2006 |         0
+    2007 |        10
+    2008 |         0
+    2009 |         9
+    2010 |        10
+    2011 |         3
+    2012 |        20
+    2013 |        13
+    2014 |         0
+    2015 |         2
+    2016 |         1
+    2017 |         5
+    2018 |        49
+    2019 |         0
+    2020 |         0
+    2021 |        10
+---------+----------
+   Total |       332
+--------------------
+
+
+[line 5480] . tabstat f_caarel2population f_noncaarel2population contr_gdpgr  contr_uemprate con
+> tr_pop_gr contr_laborforce contr_percapita_income ind_severe sev_ea_lendw, s(N mea
+> n sd p25 p75) columns(stat)
+
+    Variable |         N      Mean        SD       p25       p75
+-------------+--------------------------------------------------
+f_caarel2p~n |    251051  10.80707  41.25908  .0151215   3.61638
+f_noncaare~n |    251051  9.991627  36.48664  .0003248  2.392239
+ contr_gdpgr |    251051  3.759667  3.145979  2.343227  5.400113
+contr_uemp~e |    251051  6.344318  2.652463  4.359599  7.817623
+contr_pop_gr |    251051  .3243502  1.194244 -.4121848  .9283097
+contr_labo~e |    251051  9.854207  1.239214  9.001593  10.52388
+contr_perc~e |    251051  10.46162  .2671757  10.27983  10.63347
+ind_severe~f |    251051  .6479879  .4775987         0         1
+sev_ea_lendw |    251051  .1348062  .2008021         0  .2108398
+----------------------------------------------------------------
+
+
+[line 6017] . esttab  m* , nonotes  b(3) title("Emissions per Capita - Baseline") star(* 0.10 **
+>  0.05 *** 0.01) se label compress nogaps nocon s(  Specification countycon   gcoun
+> tyFE gyearFE  cluster N r2, fmt(0 0 0 0 0  %12.0fc %12.3fc)  label("Specification"
+>  "Control Variables" "Cohort x County FE" "Cohort x Year FE"  "Clustering" "Observ
+> ations" "R-squared") ) order(post_treat) noomitted
+
+Emissions per Capita - Baseline
+---------------------------------------------------------------------------------
+                       (1)          (2)          (3)          (4)          (5)   
+                 CAA Emi~s    CAA Emi~s    CAA Emi~s    Non-CAA~s    Non-CAA~s   
+---------------------------------------------------------------------------------
+Nonattain           -5.468***    -5.222***     0.507       -0.089        1.665   
+                   (1.607)      (1.612)      (1.662)      (0.895)      (3.136)   
+GDP Growth                        0.003        0.020        0.055***    -0.530   
+                                (0.016)      (0.066)      (0.018)      (0.375)   
+Unemployment                     -0.428***    -3.208*      -0.297***     0.516   
+                                (0.053)      (1.675)      (0.050)      (1.635)   
+Laborforce                        0.534       28.509***    -1.339      126.550   
+                                (1.149)     (10.514)      (1.035)     (99.113)   
+Population Gro~h                  0.034       -0.949**     -0.104*       0.236   
+                                (0.065)      (0.406)      (0.062)      (0.746)   
+Per Capita Inc~e                  1.450        0.623       -2.582***     6.423   
+                                (1.610)      (8.508)      (0.969)     (14.768)   
+---------------------------------------------------------------------------------
+Specification      Stacked      Stacked    Stacked + EB      Stacked    Stacked + EB
+Control Variab~s        NO          YES          YES          YES          YES   
+Cohort x Count~E       YES          YES          YES          YES          YES   
+Cohort x Year FE       YES          YES          YES          YES          YES   
+Clustering          County       County       County       County       County   
+Observations       251,051      251,051       11,210      251,051       11,210   
+R-squared            0.915        0.915        0.962        0.914        0.972   
+---------------------------------------------------------------------------------
+
+
+[line 6052] . esttab  m* using "3_Output Files/TABLE_2.csv", scsv replace  nonotes  b(3) title("
+> Emissions per Capita - Baseline") star(* 0.10 ** 0.05 *** 0.01) se label compress 
+> nogaps nocon s(  Specification countycon   gcountyFE gyearFE  cluster N r2, fmt(0 
+> 0 0 0 0  %12.0fc %12.3fc)  label("Specification" "Control Variables" "Cohort x Cou
+> nty FE" "Cohort x Year FE"  "Clustering" "Observations" "R-squared") ) order(post_
+> treat) noomitted
+(file 3_Output Files/TABLE_2.csv not found)
+(output written to 3_Output Files/TABLE_2.csv)
+
+
+[line 6064] . sum f_caarel2population if treat ==1 & post ==0
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+f_caarel2p~n |      1,639    23.48014    65.38964          0   336.7834
+
+
+[line 6070] . di  5.252/23.53634
+.2231443
+
+
+[line 6074] . sum caa_releases  if treat ==1 & post ==0
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+caa_releases |      1,639     1614030     3385567          0   2.94e+07
+
+
+[line 6080] . di 1614013 * (5.252/23.53634)
+360157.79
+
+
+[line 6083] . di 1614013 * (5.252/23.53634) * 5
+1800789
+
+
+[line 6087] . sum population  if treat ==1
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+  population |      3,469      211671    325134.5       6232    3061203
+
+
+[line 6093] . di 23.53634*211671*(5.252/23.53634)
+1111696.1
+
+
+[line 6108] . keep if main_sample==1
+(7,308 observations deleted)
+
+
+[line 6165] . di _b[post_treat] + _b[post_treat_highov]
+-.98226484
+
+
+[line 6172] . di `sum'
+-.982
+
+
+[line 6175] . test post_treat_highov+post_treat = 0
+
+ ( 1)  post_treat_highov + post_treat = 0
+
+       F(  1, 24716) =    1.62
+            Prob > F =    0.2035
+
+
+[line 6182] . di r(p)
+.2035376
+
+
+[line 6249] . di _b[post_treat] + _b[post_treat_highov]
+-.93503955
+
+
+[line 6256] . di `sum'
+-.935
+
+
+[line 6259] . test post_treat_highov+post_treat = 0
+
+ ( 1)  post_treat_highov + post_treat = 0
+
+       F(  1, 24716) =    1.45
+            Prob > F =    0.2289
+
+
+[line 6266] . di r(p)
+.22893184
+
+
+[line 6333] . di _b[post_treat] + _b[post_treat_highov]
+-.5919766
+
+
+[line 6340] . di `sum'
+-.592
+
+
+[line 6343] . test post_treat_highov+post_treat = 0
+
+ ( 1)  post_treat_highov + post_treat = 0
+
+       F(  1,  1890) =    0.20
+            Prob > F =    0.6548
+
+
+[line 6350] . di r(p)
+.65482058
+
+
+[line 6372] . esttab  m* , nonotes  b(3) title("Emissions per Capita - Bank Enforcement") star(*
+>  0.10 ** 0.05 *** 0.01) se label compress nogaps nocon s(coefsum ftest  Specificat
+> ion countycon gcountyFE gyearFE  cluster N r2, fmt(0 0 0 0 0 0 0  %12.0fc %12.3fc)
+>   label("Coefficients (1) + (2)" "F-Test: Sum = 0" "Specification" "Control Variab
+> les" "Cohort x County FE" "Cohort x Year FE"  "Clustering" "Observations" "R-squar
+> ed") ) keep(post_treat post_treat_highov)order(post_treat post_treat_highov) noomi
+> tted
+
+Emissions per Capita - Bank Enforcement
+-------------------------------------------------------
+                       (1)          (2)          (3)   
+                 CAA Emi~s    CAA Emi~s    CAA Emi~s   
+-------------------------------------------------------
+(1) Nonattain       -7.755***    -7.416***     5.668   
+                   (2.362)      (2.371)      (4.596)   
+(2) Nonattain ~t     6.772***     6.480***    -6.260   
+                   (2.479)      (2.488)      (4.579)   
+-------------------------------------------------------
+Coefficients ~2)     -.982    -.9350000000000001        -.592   
+F-Test: Sum = 0       .204         .229         .655   
+Specification      Stacked      Stacked    Stacked + EB   
+Control Variab~s        NO          YES          YES   
+Cohort x Count~E       YES          YES          YES   
+Cohort x Year FE       YES          YES          YES   
+Clustering          County       County       County   
+Observations       251,051      251,051       11,210   
+R-squared            0.915        0.915        0.963   
+-------------------------------------------------------
+
+
+[line 6402] . esttab  m* using "3_Output Files/TABLE_3.csv", scsv replace  nonotes  b(3) title("
+> Emissions per Capita - Bank Enforcement") star(* 0.10 ** 0.05 *** 0.01) se label c
+> ompress nogaps nocon s(coefsum ftest  Specification countycon gcountyFE gyearFE  c
+> luster N r2, fmt(0 0 0 0 0 0 0  %12.0fc %12.3fc)  label("Coefficients (1) + (2)" "
+> F-Test: Sum = 0" "Specification" "Control Variables" "Cohort x County FE" "Cohort 
+> x Year FE"  "Clustering" "Observations" "R-squared") ) keep(post_treat post_treat_
+> highov)order(post_treat post_treat_highov) noomitted
+(file 3_Output Files/TABLE_3.csv not found)
+(output written to 3_Output Files/TABLE_3.csv)
+
+
+[line 6415] . sum f_caarel2population if treat ==1 & post ==0
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+f_caarel2p~n |      1,639    23.48014    65.38964          0   336.7834
+
+
+[line 6421] . di  7.299/23.53634
+.31011619
+
+
+[line 6425] . di  1.068/23.53634
+.04537664
+
+[line 6442] end of do-file

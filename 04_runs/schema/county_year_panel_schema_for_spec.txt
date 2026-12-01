@@ -1,0 +1,44 @@
+name                           type     format   label
+county_name                    str28    %28s     COUNTY_NAME
+county_fips_str4_5             str5     %9s      
+county_fips_int                long     %10.0g   COUNTY_FIPS_int
+county_fips                    double   %9.0g    
+name_state                     str20    %-9s     
+state                          str2     %9s      STATE
+state_fips                     str2     %9s      
+year                           double   %8.0g    YEAR
+v1                             long     %12.0g   
+caa_releases                   float    %9.0g    CAA_RELEASES
+caa_releases_molweight         float    %9.0g    CAA_RELEASES_molweight
+caa_releases_rsei              double   %10.0g   CAA_RELEASES_rsei
+noncaa_releases                float    %9.0g    nonCAA_RELEASES
+overall_nas                    float    %9.0g    Ind(County in NAS)
+laborforce                     long     %12.0g   
+contr_laborforce               double   %10.0g   Laborforce
+contr_uemprate                 double   %10.0g   Unemployment
+percapita_income               long     %12.0g   
+contr_percapita_income         float    %9.0g    Per Capita Income
+population                     long     %12.0g   
+contr_pop_gr                   double   %10.0g   Population Growth
+l_population                   long     %12.0g   
+contr_population               float    %9.0g    Population
+gdp                            double   %10.0g   
+contr_gdpgr                    double   %10.0g   GDP Growth
+caarel2population              float    %9.0g    
+noncaarel2population           float    %9.0g    
+f_caarel2population            float    %9.0g    CAA Emissions
+f_noncaarel2population         float    %9.0g    Non-CAA Emissions
+total_loan_amt_cty             double   %10.0g   
+total_loan_amt_cty_ml          double   %10.0g   
+total_loan_amt_cty_corr        double   %10.0g   
+totalloans2population          float    %9.0g    
+totalmlloans2population        float    %9.0g    
+totalcorrloans2population      float    %9.0g    
+f_totalloans2population        float    %9.0g    All SBL per capita
+f_totalmlloans2population      float    %9.0g    SBL >100k per capita
+f_totalcorrloans2population    float    %9.0g    SBL Large Rev Only
+no_miss                        float    %9.0g    
+sev_ea_lendw                   float    %9.0g    
+ind_severe_enf                 float    %9.0g    
+imp_score_lendw                float    %9.0g    
+pre_hight1_lendw               float    %9.0g    

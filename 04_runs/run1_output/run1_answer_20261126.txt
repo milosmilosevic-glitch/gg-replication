@@ -1,0 +1,508 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2870
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fmodern\fcharset0 Courier;\f1\froman\fcharset0 Times-Bold;\f2\froman\fcharset0 Times-Roman;
+}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\cssrgb\c0\c0\c0;}
+{\*\listtable{\list\listtemplateid1\listhybrid{\listlevel\levelnfc0\levelnfcn0\leveljc0\leveljcn0\levelfollow0\levelstartat1\levelspace360\levelindent0{\*\levelmarker \{decimal\}}{\leveltext\leveltemplateid1\'01\'00;}{\levelnumbers\'01;}\fi-360\li720\lin720 }{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{circle\}}{\leveltext\leveltemplateid2\'01\uc0\u9702 ;}{\levelnumbers;}\fi-360\li1440\lin1440 }{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{square\}}{\leveltext\leveltemplateid3\'01\uc0\u9642 ;}{\levelnumbers;}\fi-360\li2160\lin2160 }{\listname ;}\listid1}
+{\list\listtemplateid2\listhybrid{\listlevel\levelnfc0\levelnfcn0\leveljc0\leveljcn0\levelfollow0\levelstartat1\levelspace360\levelindent0{\*\levelmarker \{decimal\}}{\leveltext\leveltemplateid101\'01\'00;}{\levelnumbers\'01;}\fi-360\li720\lin720 }{\listname ;}\listid2}}
+{\*\listoverridetable{\listoverride\listid1\listoverridecount0\ls1}{\listoverride\listid2\listoverridecount0\ls2}}
+\paperw11900\paperh16840\margl1440\margr1440\vieww29700\viewh18640\viewkind0
+\deftab720
+\pard\pardeftab720\partightenfactor0
+
+\f0\fs26 \cf0 \expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 ###############################################################################\
+# Run 1: Stacked difference-in-differences\
+# Does bank regulatory oversight moderate the effect of nonattainment\
+# designation on county-level CAA emissions?\
+#\
+# Input : county_year_panel.dta (one row per county-year)\
+# Output: aggregate results printed to console and written to\
+#         run1_results.txt in the directory of panel_path\
+#\
+# Section references "Spec 3.x" refer to Section 3 ("Research design in\
+# words") of the specification sheet.\
+###############################################################################\
+\
+panel_path <- "county_year_panel.dta"   # <-- set path to the Stata file here\
+\
+suppressPackageStartupMessages(\{\
+  library(haven)\
+  library(data.table)\
+  library(fixest)\
+\})\
+\
+out_path <- file.path(dirname(panel_path), "run1_results.txt")\
+\
+# -----------------------------------------------------------------------------\
+# 0. Read data and keep only the variables named in the specification sheet\
+# -----------------------------------------------------------------------------\
+raw <- haven::read_dta(panel_path)\
+\
+vars_needed <- c("county_fips", "year",\
+                 "f_caarel2population",            # DV: CAA emissions, lead (t+1)\
+                 "overall_nas",                    # nonattainment status in t\
+                 "sev_ea_lendw",                   # Bank Regulatory Oversight in t\
+                 "contr_gdpgr", "contr_uemprate", "contr_laborforce",\
+                 "contr_pop_gr", "contr_percapita_income")\
+\
+missing_cols <- setdiff(vars_needed, names(raw))\
+if (length(missing_cols) > 0) \{\
+  stop("Columns missing from the data file: ", paste(missing_cols, collapse = ", "))\
+\}\
+\
+# Strip Stata labels/formats and store everything as plain numeric\
+dt <- as.data.table(lapply(raw[vars_needed],\
+                           function(x) as.numeric(haven::zap_labels(x))))\
+rm(raw)\
+\
+# Panel integrity: one row per county-year (aggregate check only)\
+if (anyDuplicated(dt, by = c("county_fips", "year")) > 0) \{\
+  stop("Data contain duplicate county-year rows.")\
+\}\
+setkey(dt, county_fips, year)\
+\
+controls_vars <- c("contr_gdpgr", "contr_laborforce", "contr_uemprate",\
+                   "contr_percapita_income", "contr_pop_gr")\
+\
+# -----------------------------------------------------------------------------\
+# Spec 3.7 (Outliers): winsorize continuous variables at the 1st/99th pct.\
+#   - DV and the five controls are already winsorized in the file\
+#     (Section 4) and are NOT winsorized a second time.\
+#   - Bank Regulatory Oversight (sev_ea_lendw) is not yet winsorized; it is\
+#     winsorized here at the county-year level, on the panel as stored\
+#     (same basis as the DV), before the pre-period exposure is computed.\
+#   - Percentiles use type = 2 (empirical distribution with averaging at\
+#     discontinuities), which matches Stata's _pctile / winsor2.\
+# -----------------------------------------------------------------------------\
+winsorize <- function(x, probs = c(0.01, 0.99)) \{\
+  q <- quantile(x, probs = probs, na.rm = TRUE, type = 2, names = FALSE)\
+  pmin(pmax(x, q[1]), q[2])\
+\}\
+dt[, oversight_w := winsorize(sev_ea_lendw)]\
+\
+# -----------------------------------------------------------------------------\
+# Spec 3.1 (Treatment events)\
+#   A county is treated in year y if overall_nas == 1 in y and overall_nas == 0\
+#   in each of the five preceding calendar years y-5,...,y-1. All five\
+#   preceding years must be observed in the panel (status in unobserved\
+#   years cannot be verified). Only the first qualifying event per county is\
+#   kept ("initial switch into nonattainment status").\
+# -----------------------------------------------------------------------------\
+cand <- dt[overall_nas == 1, .(county_fips, treat_year = year)]\
+\
+pre_check <- cand[, .(year = treat_year - 1:5), by = .(county_fips, treat_year)]\
+pre_check <- merge(pre_check, dt[, .(county_fips, year, overall_nas)],\
+                   by = c("county_fips", "year"), all.x = TRUE)\
+\
+qualifying <- pre_check[, .(clean = all(!is.na(overall_nas) & overall_nas == 0)),\
+                        by = .(county_fips, treat_year)]\
+\
+events <- qualifying[clean == TRUE, .(treat_year = min(treat_year)), by = county_fips]\
+if (nrow(events) == 0) stop("No treatment events found.")\
+\
+# -----------------------------------------------------------------------------\
+# Spec 3.2 (Cohorts and controls)\
+#   Cohort = all counties with the same treatment year.\
+#   Controls = counties that never switch into nonattainment status during\
+#   the sample period, implemented as: overall_nas == 0 in every observed\
+#   year (counties observed in NAS at any time are never controls).\
+#   Counties that enter NAS without satisfying the clean five-year rule are\
+#   neither treated nor controls and are excluded.\
+# -----------------------------------------------------------------------------\
+county_status <- dt[, .(ever_nas = any(overall_nas == 1, na.rm = TRUE),\
+                        n_nas_obs = sum(!is.na(overall_nas))),\
+                    by = county_fips]\
+control_ids <- county_status[ever_nas == FALSE & n_nas_obs > 0, county_fips]\
+\
+stopifnot(length(intersect(control_ids, events$county_fips)) == 0)\
+\
+cohort_years <- sort(unique(events$treat_year))\
+\
+# -----------------------------------------------------------------------------\
+# Spec 3.3 (Event window) and Spec 3.4 (Stacking)\
+#   For each cohort: treated counties of the cohort + all control counties,\
+#   restricted to calendar years [treat_year - 5, treat_year + 5].\
+#   Windows are not forced to be balanced (unbalanced panel kept as is).\
+#   All cohort data sets are appended; unit = cohort-county-year.\
+# -----------------------------------------------------------------------------\
+stack_list <- lapply(cohort_years, function(cy) \{\
+  tr_ids <- events[treat_year == cy, county_fips]\
+  d <- dt[county_fips %in% c(tr_ids, control_ids) &\
+            year >= cy - 5 & year <= cy + 5]\
+  d[, `:=`(cohort  = cy,\
+           treated = as.integer(county_fips %in% tr_ids))]\
+  d\
+\})\
+stacked <- rbindlist(stack_list)\
+rm(stack_list)\
+\
+# Event time, post indicator, and Nonattain (Section 2 definition):\
+#   Nonattain = 1 for treated counties in years 0..+5 relative to the\
+#   cohort's treatment year, 0 in years -5..-1, and 0 for all controls.\
+stacked[, rel_year  := year - cohort]\
+stacked[, post      := as.integer(rel_year >= 0)]\
+stacked[, nonattain := treated * post]\
+\
+# -----------------------------------------------------------------------------\
+# Spec 3.5 (High Oversight)\
+#   Pre-period exposure of each cohort-county = mean of winsorized Bank\
+#   Regulatory Oversight over the five calendar years before the cohort's\
+#   treatment year (rel_year -5..-1; same calendar years for controls),\
+#   using the observed years. Cohort-counties with no observed pre-period\
+#   year cannot be classified and are dropped.\
+#   High Oversight = 1 if pre-period exposure is strictly above the median\
+#   of pre-period exposure across all cohort-counties of the stacked sample\
+#   (one pooled median, each cohort-county counted once).\
+# -----------------------------------------------------------------------------\
+pre_exp <- stacked[rel_year < 0,\
+                   .(pre_oversight = mean(oversight_w, na.rm = TRUE),\
+                     n_pre = sum(!is.na(oversight_w))),\
+                   by = .(cohort, county_fips)]\
+pre_exp <- pre_exp[n_pre > 0]\
+\
+median_oversight <- median(pre_exp$pre_oversight)\
+pre_exp[, high := as.integer(pre_oversight > median_oversight)]\
+share_high <- mean(pre_exp$high)\
+\
+stacked <- merge(stacked, pre_exp[, .(cohort, county_fips, high)],\
+                 by = c("cohort", "county_fips"))   # inner join drops unclassifiable\
+\
+# Drop any cohort left without treated counties (safety check)\
+keep_cohorts <- stacked[, .(n_tr = uniqueN(county_fips[treated == 1])), by = cohort][n_tr > 0, cohort]\
+stacked <- stacked[cohort %in% keep_cohorts]\
+\
+# -----------------------------------------------------------------------------\
+# Spec 3.6 (Model)\
+#   Nonattain = Treated x Post. The triple interaction\
+#   Nonattain x High = Treated x Post x High requires the lower-level terms\
+#   Treated, Post, High, Treated x Post, Treated x High, Post x High.\
+#     - Treated, High, Treated x High: absorbed by cohort-by-county FE\
+#     - Post: absorbed by cohort-by-year FE\
+#     - Treated x Post = Nonattain: included\
+#     - Post x High: NOT absorbed (varies across counties within a\
+#       cohort-year) -> included explicitly\
+#   DV: f_caarel2population (already stored as t+1 lead).\
+#   Controls in year t. FE: cohort x county and cohort x year.\
+#   SE clustered at the cohort-county level.\
+# -----------------------------------------------------------------------------\
+stacked[, post_high      := post * high]\
+stacked[, nonattain_high := nonattain * high]\
+stacked[, cohort_county  := paste(cohort, county_fips, sep = "_")]\
+\
+fml <- as.formula(paste(\
+  "f_caarel2population ~ nonattain + nonattain_high + post_high +",\
+  paste(controls_vars, collapse = " + "),\
+  "| cohort_county + cohort^year"\
+))\
+\
+m <- feols(fml, data = stacked, cluster = ~cohort_county)\
+\
+# -----------------------------------------------------------------------------\
+# Spec 3.8 (Quantities of interest)\
+# -----------------------------------------------------------------------------\
+k  <- c("nonattain", "nonattain_high")\
+if (!all(k %in% names(coef(m)))) stop("A coefficient of interest was dropped (collinearity).")\
+\
+ct <- coeftable(m)[k, , drop = FALSE]\
+b  <- coef(m)[k]\
+V  <- vcov(m)[k, k]\
+\
+# Implied effect of Nonattain for High Oversight = 1: b1 + b2\
+implied_est <- sum(b)\
+implied_se  <- sqrt(V[1, 1] + V[2, 2] + 2 * V[1, 2])\
+df_t        <- fixest::degrees_freedom(m, type = "t")   # same df as fixest's p-values\
+implied_p   <- 2 * pt(abs(implied_est / implied_se), df = df_t, lower.tail = FALSE)\
+\
+r2_overall <- as.numeric(fitstat(m, ~ r2)$r2)\
+\
+# -----------------------------------------------------------------------------\
+# Sample descriptives (aggregates only)\
+# -----------------------------------------------------------------------------\
+n_obs_stacked   <- nrow(stacked)\
+n_counties      <- uniqueN(stacked$county_fips)\
+n_cohorts       <- uniqueN(stacked$cohort)\
+n_treated_total <- uniqueN(stacked[treated == 1, county_fips])\
+n_control_total <- uniqueN(stacked[treated == 0, county_fips])\
+\
+cohort_tab <- stacked[, .(n_treated = uniqueN(county_fips[treated == 1]),\
+                          n_control = uniqueN(county_fips[treated == 0])),\
+                      by = cohort][order(cohort)]\
+\
+# -----------------------------------------------------------------------------\
+# Output: print and write to run1_results.txt\
+# -----------------------------------------------------------------------------\
+f <- function(x) formatC(x, digits = 6, format = "g")\
+\
+lines <- c(\
+  "Run 1: Stacked DiD - Nonattainment x Bank Regulatory Oversight",\
+  "",\
+  "== Stacked estimation sample ==",\
+  paste0("Observations (cohort-county-years): ", n_obs_stacked),\
+  paste0("Unique counties:                    ", n_counties),\
+  paste0("Cohorts:                            ", n_cohorts),\
+  paste0("Unique treated counties:            ", n_treated_total),\
+  paste0("Unique control counties:            ", n_control_total),\
+  "",\
+  "== Cohorts (treatment year | treated | controls) ==",\
+  sprintf("%d | %d | %d", as.integer(cohort_tab$cohort),\
+          cohort_tab$n_treated, cohort_tab$n_control),\
+  "",\
+  "== High Oversight ==",\
+  paste0("Median of pre-period Bank Regulatory Oversight: ", f(median_oversight)),\
+  paste0("Share of cohort-counties with High Oversight = 1: ", f(share_high)),\
+  "",\
+  "== Model: DV = CAA Emissions (t+1); FE cohort x county, cohort x year; SE clustered by cohort-county ==",\
+  sprintf("Nonattain:                 coef = %s, SE = %s, p = %s",\
+          f(ct["nonattain", 1]), f(ct["nonattain", 2]), f(ct["nonattain", 4])),\
+  sprintf("Nonattain x High Oversight: coef = %s, SE = %s, p = %s",\
+          f(ct["nonattain_high", 1]), f(ct["nonattain_high", 2]), f(ct["nonattain_high", 4])),\
+  sprintf("Implied Nonattain | High Oversight = 1: coef = %s, SE = %s, p = %s",\
+          f(implied_est), f(implied_se), f(implied_p)),\
+  paste0("Observations used: ", nobs(m)),\
+  paste0("R-squared (overall): ", f(r2_overall)),\
+  paste0("t degrees of freedom for p-values: ", df_t)\
+)\
+\
+cat(lines, sep = "\\n")\
+writeLines(lines, out_path)\
+\pard\pardeftab720\sa240\partightenfactor0
+
+\f1\b\fs24 \cf0 Assumptions and interpretation choices
+\f2\b0 \
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	1	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.1, "was not in nonattainment status in the five years before."
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: all five preceding calendar years must be present in the panel with 
+\f0\fs26 overall_nas == 0
+\f2\fs24 . As a result, the earliest possible cohort is 2004.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: treating years with missing rows (or years before 1999) as non-NAS.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: status in unobserved years is unknown, and assuming zero could admit counties whose switch was not an initial one.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	2	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.1, "targets the initial switch."
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: only the first qualifying event per county is kept.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: allowing a county to re-enter as treated in a later cohort after five clean years.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: the passage targets the initial switch, not re-entries.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	3	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.2, "all counties that never switch into nonattainment status."
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: controls have 
+\f0\fs26 overall_nas == 0
+\f2\fs24  in every observed year.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: "no observed 0\uc0\u8594 1 transition," which would admit counties in NAS throughout the panel.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: a county under NAS regulation is not an untreated comparison unit. Counties that enter NAS but fail the five-year rule are therefore excluded entirely.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	4	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.2, "during the sample period."
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: never-NAS status is judged over the full panel, not only within each cohort's window.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: a window-specific control definition.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: the wording refers to the sample period as a whole.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	5	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.3, event window.
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: windows are not balanced. Late cohorts with truncated post periods and counties with gaps are kept.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: requiring all 11 years to be observed.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: the sheet asks only to "keep" the 11 years, not to balance them.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	6	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Section 2, Nonattain.
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: Nonattain = Treated \'d7 (event time \uc0\u8805  0). It stays 1 in years 0 to +5 even if the county leaves NAS.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: using current 
+\f0\fs26 overall_nas
+\f2\fs24 .\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: the definition ties Nonattain to assignment and the five following years, not to ongoing status.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	7	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.5, "Bank Regulatory Oversight during the five years before."
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: the pre-period measure is the mean of the winsorized county-year values over the observed years in event time \uc0\u8722 5 to \u8722 1.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: sum, maximum, or "any exposure."\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: the mean is a level measure comparable across counties with gaps. It ranks identically to the sum when all five years are observed.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	8	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.5 / Section 2, "the sample median."
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: one median pooled across all cohort-counties of the stacked sample, each counted once.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: a median within each cohort, over county-years, or over treated counties only.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: "sample median" refers to the estimation sample, and the output requirement asks for "the value of the median" in the singular.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	9	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.5, "above the median."
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: strictly greater than the median, so ties go to 0.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: \uc0\u8805 .\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: literal reading. Because oversight has a mass at zero, a zero median makes High Oversight equal to "any positive pre-period exposure."\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	10	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.5, unclassifiable units.
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: cohort-counties with no observed pre-period year are dropped.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: setting High Oversight to 0.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: their classification is undefined, and coding them as 0 would misclassify them.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	11	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.6, "all lower-level interactions and main effects that this interaction requires."
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: Post \'d7 High Oversight is included as a regressor.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: estimating only Nonattain and Nonattain \'d7 High.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: Nonattain \'d7 High = Treated \'d7 Post \'d7 High. Its lower-level terms Treated, High and Treated \'d7 High are absorbed by cohort-county FE, and Post by cohort-year FE. Post \'d7 High varies across counties within a cohort-year, so it is not absorbed and must enter explicitly.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	12	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.7, winsorization.
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice:\
+\pard\tx1660\tx2160\pardeftab720\li2160\fi-2160\partightenfactor0
+\ls1\ilvl2\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9642 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Only 
+\f0\fs26 sev_ea_lendw
+\f2\fs24  is winsorized, at the county-year level on the panel as stored, before pre-period averaging.\
+\ls1\ilvl2\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9642 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 The DV and controls are not winsorized again.\
+\ls1\ilvl2\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9642 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Percentiles use 
+\f0\fs26 type = 2
+\f2\fs24  to match Stata.\
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: re-winsorizing all variables, or winsorizing on the stacked sample.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: the variables are already winsorized once, and a second pass would clip twice. The stacked sample duplicates control counties and would distort the percentiles. Winsorizing the cohort-county averages instead would not change the median split at all.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	13	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Section 2 / Section 4, DV.
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: 
+\f0\fs26 f_caarel2population
+\f2\fs24  is used as stored.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: recomputing it.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: the stored lead (emissions in t+1 over population in t) already matches "divided by the previous year's population."\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	14	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.6, fixed effects.
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: fixest's OLS default, which keeps singleton cohort-county cells.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: reghdfe-style singleton dropping.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: the sheet does not mention dropping. Coefficients are unaffected; N, R\'b2 and degrees of freedom can differ.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	15	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Spec 3.8, inference for the sum.
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: the SE of the sum comes from the clustered covariance matrix, and the p-value uses fixest's t degrees of freedom (clusters \uc0\u8722  1).\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: a normal approximation.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: this keeps it consistent with the p-values reported for the individual coefficients.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	16	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Requirement 3, "R-squared (overall)."
+\f2\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls1\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Choice: fixest's full-model R\'b2, including fixed effects.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Rejected: within R\'b2.\
+\ls1\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Reason: the requirement says so explicitly.\
+\pard\pardeftab720\sa240\partightenfactor0
+
+\f1\b \cf0 Points I could not resolve from the specification sheet
+\f2\b0 \
+\pard\tx220\tx720\pardeftab720\li720\fi-720\partightenfactor0
+\ls2\ilvl0
+\f1\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	1	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Treatment rule and missing rows.
+\f2\b0  Rows dropped for missing controls or DV remove 
+\f0\fs26 overall_nas
+\f2\fs24  information. The strict five-observed-years rule may therefore exclude some genuine initial switches. The sheet does not say how unobserved pre-years should be treated.\
+\ls2\ilvl0
+\f1\b \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	2	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Re-winsorizing controls.
+\f2\b0  The controls were winsorized on a broader panel than the DV. It is unclear whether the design intends both to be winsorized on the same final panel.\
+\ls2\ilvl0
+\f1\b \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	3	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Always-in-NAS counties.
+\f2\b0  Whether counties in NAS from 1999 onward count as "never switching" (and so as controls) is not stated.\
+\ls2\ilvl0
+\f1\b \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	4	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Pre-period aggregation.
+\f2\b0  The sheet does not specify how to aggregate pre-period oversight (mean vs. sum vs. other) when not all five years are observed.\
+}

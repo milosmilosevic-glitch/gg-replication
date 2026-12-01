@@ -1,0 +1,217 @@
+---
+title: "Integrity Appendix"
+subtitle: "Reproducing and Verifying Gallemore and Giese (2026) with an AI Model"
+author: "Milos Milosevic"
+date: "2026-11-29"
+format:
+  pdf:
+    toc: true
+    number-sections: false
+    colorlinks: true
+  docx:
+    toc: true
+---
+
+<!-- DRAFT 2026-11-29. Source of every statement: log/log.md (time-stamped entries), CLAUDE.md, the frozen files in 04_runs/ and the aggregate outputs in 05_stage2/, 06_stresstest/, 07_comparison/. Author slots completed 2026-11-29 from the author's statements. -->
+
+This appendix accompanies the main report. It follows the seminar's requirements: sources, versions, limitations, AI and tool use, access restrictions, and the common documentation schema. The complete, time-stamped project log (`log/log.md`) is part of the replication pack; entries are cited here by date and time. The pack's `README.md` describes its folders and the order in which the scripts run; `08_report/variable_map.md` maps each variable of the focal estimate across the paper, the authors' code and the two AI scripts. Log entries stamped between "16:45" and "18:40" on 26 November 2026 and written before 17:16 carry times that are too late; the true times come from the correction entry of 17:16 and are used below (see Disclosure 4).
+
+# A1 Common documentation schema
+
+The schema applies to the AI model under study, Claude Opus 5.5 in claude.ai. Verdicts are the author's. @tbl-schema covers points 1, 2, 4 and 5; point 3 (interventions, counted per run, with times) is in @tbl-int-runs.
+
+| Point | Run 1 (blind, specification sheet only) | Run 2 (paper + sheet + Run 1 script) |
+|---|---|---|
+| **1 What the AI achieved** | Complete, runnable R script (254 lines, `fixest`) on the first attempt. *Nonattain* reproduced (−8.046 vs −7.416 in Stage 1, p .0086). Interaction partially reproduced in size (3.325 vs 6.480) and not significant (p .413). Sum significant at 10 % (p .085), unlike Stage 1. Sample diverged (N 209,223, −16.7 %). | Revised script with four substantive changes, each with a stated reason and supporting passage (for CHANGE 4, the script's own comment). Interaction significant at 5 % (7.667, p .0105); sum insignificant (p .405) as published. Coefficients partially reproduced (+16 to +18 % in absolute value); sample diverged (N 234,508, −6.6 %). |
+| **2 Errors: type, where, how found** | Control group "never in NAS" contradicts the sheet ("never switch into NAS"): AI error under the pre-registered rule, found by reading the script against the sheet. Choices on undocumented points (mean of pre-period exposure, five observed clean pre-years) identified as the causes of the deviations by the diagnosis. An ordering error in the median computation, found by the model itself in Run 2. | Kept the five-clean-years event rule (documentation gap 6, flagged by the model as ambiguous). False statement that `fixest` keeps singletons by default (it removed 249), found by comparing the claim with the console output. No contradiction of the sheet or the prompt. |
+| **3 Human interventions** | See @tbl-int-runs. | See @tbl-int-runs. |
+| **4 How reliably it can be verified** | Fully: same data as Stage 1, frozen script (SHA-256 in A7), deterministic estimation. The diagnosis reproduces the Run 1 estimates exactly from its own code. | Fully, as for Run 1; the diagnosis reproduces the Run 2 estimates exactly. |
+| **5 What the AI missed** | Footnote 13 was not available (sheet only). The model listed the mean as its aggregation choice and rejected sum, maximum and "any exposure", but did not consider the median. It did not require controls to be observed in the cohort year (gap 7). | Used the "switch from attainment to nonattainment" wording to fix the control group (CHANGE 2) but did not apply it to the treatment rule. Did not consider that controls must be observed in the cohort year. Proposed no robustness check for its own open choices. |
+
+: Common documentation schema per run {#tbl-schema}
+
+**Knowledge test.** On 28 October 2026 (16:26 CET, claude.ai, incognito, web search off, Opus 5.5), the model was asked what it knew about the paper. It showed no retrievable knowledge. Answer, screenshot and text are stored in `04_runs/`. The SHA-256 recorded on that day for `Proof_Paper.pdf` (`af8fd2e2…d488`) matches the file today.
+
+# A2 Data sources, vintages and access
+
+All raw and derived data are stored outside the project folder (`~/Documents/gg-data/stage1/`), with deny rules for the AI tools. Only aggregate outputs (coefficients, standard errors, counts, variable names, the schema of the county-year panel) were copied into the project. Exceptions are listed under Disclosures (A6).
+
+| Source | Files used | Access | Retrieved | Vintage notes |
+|---|---|---|---|---|
+| EPA Toxics Release Inventory 1998–2022 | 25 annual US files | public | 25 Nov 2026 | EPA inserted columns 18–20 after the authors' download; header renumbered, data lines unchanged. Raw panel has 5 county-years more than published. |
+| EPA Green Book (nonattainment history) | `phistory.xls` | public | 25 Nov 2026 | — |
+| EPA RSEI v2312 | chemical and toxicity files | public | 25 Nov 2026 | Needed only to run the import script. |
+| FFIEC CRA 1996–2021 | disclosure and transmittal files | public | 25 Nov 2026 | Version "Zip Original" where Original and Revised exist. Transmittal files 1997, 1999, 2002, 2003 converted from Latin-1 to UTF-8. |
+| FDIC Summary of Deposits 1994–2022 | annual files | public | 25 Nov 2026 | From the FDIC API instead of bulk files; year range is an assumption (not fixed by the authors' code). |
+| BLS LAUS 1990–2022 | county files | public | 25 Nov 2026 | Archived versions (Internet Archive): 1990–2009 captured 2021, 2010–2022 captured 2024. Current files report Connecticut by planning region and have another layout. |
+| BEA | state GDP and county income releases (0323gdpstate, 1122lapi) | public | 25 Nov 2026 | File names are vintages and hard-coded in the authors' code. |
+| WRDS Bank Regulatory (Call Reports, ID map) | ten files | licensed (WU subscription) | 25 Nov 2026 | Exported with the author's own login. The ID map starts in 2001, so SEAs from 1999–2000 find no Call Report. |
+| S&P Capital IQ Pro, enforcement actions | two exports (with and without terminations, issued 1999–2022), plus a screener export of Federal Reserve IDs (keyfield 275898, 49,856 institutions) | licensed (WU subscription) | 25 Nov 2026 | No bank ID in the export; RSSD IDs joined via MI KEY (98.2 % name agreement). Terminations after 1 March 2024 treated as not yet known, to match the authors' file date. 754 institutions (800 SEAs, mostly holdings) without ID. 3,204 SEAs match the Call Report map (paper: 3,201). |
+
+: Data sources, vintages and access {#tbl-data}
+
+**Access restrictions.** WRDS and Capital IQ Pro data are licensed and cannot be shared. The replication pack contains the scripts that build the authors' input files from the user's own exports (`03_stage1/download_wrds.R`, `03_stage1/prepare_capiq.R`) but no licensed data. The authors' comprehensive log file (`ComprehensiveLogFile_GG.log`, run 24 Aug 2026) was added to `02_package/` on 29 Nov 2026, after the Stage 1 verdicts. Claude Code read only the count lines and regression headers of its `3_Sample.do` section; the data-processing section, which may list Capital IQ company names, was not read. The comparison is in `03_stage1/authors_log_comparison.md`.
+
+# A3 Software and versions
+
+| Component | Version |
+|---|---|
+| Stata | StataNow 19.5, SE licence (authors: Stata 17) |
+| Stata packages | reghdfe 6.13.1, ftools 2.50.0, unique 1.2.4 (present); winsor2 1.1, estout 3.34, ebalance 1.5.5, egenmore (_gxtile 2.1) installed 15 Nov 2026; carryforward, geoinpoly, geodist, shp2dta fetched by the authors' master file on the first run (not used by the active code) |
+| R | 4.6.2 (authors: presumably 4.3.1) |
+| R packages, Stage 1 | pacman 0.5.1, DescTools 0.99.60, janitor 2.2.1, plm 2.6.7, rio 1.3.1 and others from the authors' `p_load` call; noncensus 0.1.1 (GitHub ramhiser/noncensus, commit 0e01e0c) |
+| R packages, Stage 2 and diagnosis | fixest 0.14.2, haven 2.5.5, data.table 1.18.6.1 (haven and data.table read with `packageVersion()` on 29 Nov 2026, after the runs) |
+| AI model under study | Claude Opus 5.5 (claude.ai, incognito, effort "high", web search, plugins and skills off) |
+| AI support tools | see A6 |
+
+: Software and versions {#tbl-software}
+
+# A4 Human interventions
+
+Times are wall-clock times derived from log and file timestamps. They are upper bounds (they include waiting) and are labelled as derived. Where no timestamps exist, the duration is marked "not logged" and not estimated.
+
+## (a) Run 1 and Run 2
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Changes to the AI code before execution | 0 | 0 |
+| Follow-up messages to the model | 0 | 0 |
+| Input preparation (decisions before freezing) | 5 own: full 43-variable schema in the sheet; check that no control value is missing (0 missing); review points applied to sheet and prompt; pre-classification of gaps 5–7; run settings checked (effort "high", permission mode "manual", plugins and skills off). All between 16:36 and 17:12 (true times; logged later, see Disclosure 4). | 2 own: first and second independent review of the prompt applied (17:43 and 18:00). |
+| Shared decisions (both runs) | extended thinking on (implemented as effort "high"); section 4 of the sheet kept; Run 2 before the diagnosis | same |
+| Handling of the output | script stored unchanged at 17:29 after two failed clipboard copies (the clipboard held the copy command, not the script) | stored unchanged |
+| Timeline (derived) | inputs prepared 16:36–17:00 (freeze); sent 17:15, answer by 17:19; executed 17:32; verdict 17:38 | reviews and edits 17:42–18:01; sent 18:13, answer by 18:25; executed 18:30; verdict 18:38 |
+| Wall-clock total (derived, upper bound) | about 1 h (16:36–17:38) | about 1 h (17:42–18:38) |
+
+: Interventions on the AI runs, counted per run {#tbl-int-runs}
+
+All times are 26 November 2026, CET.
+
+## (b) Stage 1 (reference run)
+
+| Group | Interventions | Logged |
+|---|---|---|
+| Code of the authors' package (copies in `03_stage1/`; originals unchanged in `02_package/`) | 3: `exit` after line 591 of the processing do-file; `exit` after line 358 of the test do-file; master file (paths, script calls, stop on R failure) | 15 Nov 15:57, 15:57, 16:14 |
+| Packages | 1: missing Stata and R packages installed beforehand (by Claude Code on the author's instruction) | 15 Nov 22:06 |
+| Data | 8: TRI header renumbering; SOD from the API; CRA "Zip Original"; transmittal files converted to UTF-8; BLS archived versions; BLS vintage choice; Capital IQ terminations as of 1 Mar 2024; building SEA files without the missing IDs | 25 Nov 12:33 to 23:37 |
+| Export choices in Capital IQ Pro | 2: date ranges of the enforcement-action exports (issued 1999–2022, terminated from 1999 to the export date); screen on Federal Reserve ID | 25 Nov 19:53, 23:16 |
+| Setup | 3: data folder outside the project with deny rules for AI tools; folder tree; BLS files moved | 14, 15 and 25 Nov |
+| Duration | Pipeline preparation session 15 Nov 15:51–17:39 (wall clock, including waiting); otherwise not logged | |
+
+: Interventions on Stage 1 {#tbl-int-stage1}
+
+Script executions by the author (downloads, checks, the R pre-run, the Stata run, the stress test) are logged as well but are not counted as interventions.
+
+## (c) Decisions by the author
+
+- **Before any estimation:** stress-test operationalisation and counting rule (15 Nov 11:27); fixed *High Oversight* split in the stress test (15 Nov 11:47); data-vintage decisions in (b).
+- **Order of work:** Run 2 before the diagnosis (26 Nov; recorded in CLAUDE.md §11, no separate log entry).
+- **Verdicts:** Stage 1 (26 Nov 13:20), stress test "holds" (16:35), Run 1 (17:39), Run 2 (18:39).
+- **Judgement against the rule:** interaction significance in Stage 1 and Run 2 reported both as "partially reproduced" (rule) and "reproduced in substance" (author), see A5.
+
+# A5 Deviations from the pre-registration
+
+| Deviation | Reason | Effect |
+|---|---|---|
+| Run 1 moved behind Stage 1 (15 Nov) | The schema given to the model should come from the real panel file, not from reading the code. | Schedule only; run content unchanged. |
+| Stress-test reading made operational, with a significance criterion stricter than the proposal's wording "sign and order of magnitude" (15 Nov 11:27) | A testable rule fixed before any estimate. | Stricter test; the result ("holds") meets both readings. |
+| Software versions (StataNow 19.5, R 4.6.2) | Available licence and current installation. | Stage 1 reproduces closely; no evidence of an effect. |
+| SEA counts before the Call Report match not comparable with the paper's intermediate counts (4,651; 12/54) (25 Nov 23:37) | Own export and ID matching differ from the authors' process. | Accepted; the count after the match (3,204 vs 3,201) is the checkpoint. |
+| Section 4 of the specification sheet describes the state of the data file (lead built, filters applied, winsorizing done, zero-fill of oversight) | Without it, differences caused by preprocessing would be blamed on the model. | Goes beyond the paper's text; makes Run 1 easier than a purely paper-based run. |
+| Documentation gaps 5–7 added before Run 1 (26 Nov, before the freeze) | Found in a review of the run materials before Run 1. | Extends the list of points counted as paper gaps; fixed before any AI output. |
+| "Extended thinking on" (frozen in the protocol) implemented as effort "high" after the freeze (26 Nov, 17:11) | The claude.ai interface has no separate thinking switch. | Setting identical in both runs. |
+| Interaction significance judged "reproduced in substance" besides the rule's "partially" (26 Nov 13:10) | p .0092 vs about .012 (Stage 1) and .0105 vs .0092 (Run 2). | Threshold unchanged; both readings reported. |
+| Diagnosis of the Stage 2 deviations | Not pre-registered; added to explain the Stage 2 deviations. | Exploratory; the Stage 2 scripts stay untouched. |
+
+: Deviations from the pre-registration {#tbl-deviations}
+
+# A6 AI and tool use
+
+The model under study was used only in the knowledge test and the two runs. All other AI use was support and is listed here. No AI tool had access to the licensed data files; exceptions through screenshots are listed under Disclosures.
+
+| Tool | Used for | Not used for |
+|---|---|---|
+| Claude in claude.ai (Opus 5.5) | Drafting the proposal (30 Oct–2 Nov); creating CLAUDE.md and the project structure, checked by an independent review agent (14 Nov) | Runs, results |
+| Claude in a claude.ai project (Fable 5.2) | Setup interview (15 Nov); code review of the test and sample do-files (15 Nov 11:43, `03_stage1/review_4_Tests_3_Sample.md`); CLAUDE.md updates (15 Nov 11:47); drafting the specification sheet, both prompts and the run protocol from the paper's text; writing the Stage 1 handover prompt, `06_stresstest/stresstest.do` and `07_comparison/compare_results.R` (15 Nov 14:50) | Runs, results |
+| Claude Code (Fable 5.2 on 15 Nov, Opus 5.5 from 24 Nov) | Reading the authors' code; runnable Stage 1 copy; package installation; download and preparation scripts (`download_public_data.py`, `download_wrds.R`, `place_manual_downloads.py`, `prepare_capiq.R` and checks); downloading 31 archived BLS files with the author's permission (25 Nov 15:32); guidance in Capital IQ Pro from screenshots; `fill_stage1_results.R` and `stage1_log_extract.sh`; diagnosis script and its test on invented data; independent review agents; drafting the main report and this appendix; drafting the variable map and the pack README; drafting the seminar slides from the WU template (`09_slides/build_slides.py`, installing python-pptx with the author's approval) | Running anything on the data; verdicts; correcting the Stage 2 scripts |
+| Chat assistant in S&P Capital IQ Pro (25 Nov, before 22:52; model unknown) | One short prompt about the identifier field in the screener; the answer did not help and the assistant was not used again | — |
+| ChatGPT | Used by the original authors for code and SEA classification, according to the paper | — |
+
+: AI and tool use {#tbl-ai}
+
+The project's own rules (CLAUDE.md §2 and §10) were applied to the support tools: one model under study, support steps logged with the tool and, where known, the model, and finished deliverables checked by an independent agent before use. Not every step met this standard: the proposal entry records no model, several diagnostic scripts and two changes to `prepare_capiq.R` (25 Nov 22:52 and 23:26, building licensed Stage 1 inputs) had no independent review, and some fixes after reviews were not re-reviewed. The log marks each of these cases.
+
+## Disclosures
+
+1. **Knowledge-test settings.** The knowledge test (28 Oct 2026) ran with the default effort setting, "medium"; the author changed nothing. This is from memory and was not recorded at the time. Both runs used effort "high", so the knowledge test ran at a lower setting than the runs.
+2. **Section 4 of the specification sheet.** See A5. The sheet told the model what had already been done to the data file. This information is not in the paper.
+3. **Licensed content in screenshots.** While locating the enforcement-action data and the bank IDs in Capital IQ Pro (25 Nov 2026), the author sent Claude Code menu screenshots. Four of them also showed licensed content: about 38 result rows (company, type, date; actions issued August–November 2026, outside the sample window); two lists of about 20 institution keys (no names); and one partial result row (company, key, RSSD ID). The content was not stored in the project and not used. Claude Code did not pick up or comment on the licensed content in its answers; the author regards the exposure as negligible and discloses it for completeness.
+4. **Timestamps.** On 26 Nov 2026, Claude Code wrote log times between "16:45" and "18:40" without reading the system clock; they ran up to 1.5 hours late. A correction entry (17:16) gives the true times from file dates; order and content were right. From then on, every log entry was written with the system time. A second slip: the log entry of 26 Nov 19:34 gives N 256,030 for two diagnosis variants; the results file and the report have 256,027 (corrected in the log on 29 Nov).
+5. **AI drafting of the run inputs.** Another model (Fable 5.2) drafted the sheet and the prompts for the model under study. They were revised by the author, reviewed independently and frozen before the runs.
+6. **Blocked access attempts by Claude Code.** Twice Claude Code's permission check refused an action: fetching archived BLS files before the author had given permission (25 Nov, before 15:32), and listing the Stata log folder inside the data folder during the Stage 1 run (26 Nov 00:26). Neither was repeated without permission.
+7. **Claude Code mistakes during the project.** For example, a suggested input format for the Capital IQ screener was wrong (25 Nov 23:00), and an edit of the specification sheet that would have closed a gap was reverted after review (26 Nov, before the freeze). All such cases are in the log.
+
+There are no further disclosures.
+
+# A7 Frozen artefacts (SHA-256)
+
+| File | SHA-256 |
+|---|---|
+| `04_runs/Proof_Paper.pdf` (knowledge test) | `af8fd2e2145d03c0d76abf75ee273e2d61d84ab7f0ee1068e3750b2a1d1bd488` |
+| `04_runs/run1_prompt_FROZEN.md` | `fdcb1472bd9b69ab8af2884489b67dfe104b401c2bb5e4991186218c7ff5fbf0` |
+| `04_runs/run1_spec_sheet_FROZEN.md` | `bd5800c1bd4d88991860f7341fff0af83263c5c0cfe6dece7f2dc6df25854036` |
+| `04_runs/run1_message_FROZEN.md` (message sent) | `b7d7d8d9919eb348d8aa8707a8da2d0ec6038e1a9194dd9e7d81848c3091c3c9` |
+| `04_runs/run1_output/run1_answer_20261126.pdf` | `ffbf631165483860f4777e7f32f1ac9b351d5140097ca669ded16e619d070729` |
+| `04_runs/run1_output/run1_answer_20261126.txt` (RTF) | `03eccfb102c9247643bb0ac0a74ad2114d518848173a34cace1b18db563a697a` |
+| `05_stage2/run1_script_original.R` | `ac39ca233fdd5e1b8fbf0cb6d16c7a32517a9a9b016abde726cdd7d1126fb473` |
+| `04_runs/run2_prompt_FROZEN.md` | `a7c1a0e0b31d61d2a0a715877011d91b4f0cfa74987435569a25382c7f9d2546` |
+| `01_paper/Gallemore_Giese_2026_JAR.pdf` (Run 2 attachment) | `9d39e5c18f9938373cae96333348f4c67bbc66d9912cfeaa36ebadd95cd42351` |
+| `04_runs/run2_output/Ohne Titel.txt` | `c0cf50b59dd2fa69100f2cd2647bcb564ac7ac7c7d68e24ae6617b8703df761e` |
+| `04_runs/run2_output/run2 output claude ai .pdf` | `1667c5b6f5c36eb5e2b46e9d739f7082f5a303f6d38c584beef243b81a11328b` |
+| `05_stage2/run2_script_original.R` | `85cbf99c903f86c3f63a8ae26880bcaf55852e70883af082e11d4143a4554285` |
+
+: Frozen artefacts {#tbl-hashes}
+
+Settings screenshots taken before each run are stored next to the answers, with their hashes in `04_runs/run1_output.sha256` and `run2_output.sha256`.
+
+# A8 Code-review findings (paper vs. code)
+
+Numbering follows the project's working list (CLAUDE.md §7). Findings 1–16 come from the planning phase and the code review in the Claude project (15 Nov); Claude Code added 17–23. Findings were checked in the Stage 1 run where possible.
+
+| No. | Type | Finding |
+|---|---|---|
+| 1 | design | Control group = counties without a *switch* into NAS; counties in NAS throughout or only leaving NAS are controls (basis of the stress test). |
+| 2 | design | Non-terminated SEAs count only in the year of issue (footnote 5). |
+| 3 | design | Winsorizing on the unstacked county-year panel. |
+| 4 | design | Treatment events compare with the previous *observation*, not the previous year; panel gaps can misdate events. |
+| 5 | design | A missing `!= .` for per capita income in a sample filter; no effect in this file (0 missing values). |
+| 6 | design | Stacking first includes not-yet-treated counties; `main_sample` keeps only treated and never-treated. |
+| 7 | design | *High Oversight*: median of pre-years per unit compared with the median over all rows of the full stack (= 0). |
+| 8 | design | Pollutants kept only if reported in all 25 years; year-on-year changes below −80 % or above +500 % excluded; CRA weights only from bank-county-years with at least one loan above $100k. |
+| 9 | package | The SEA files ("v2", sheet "IMPORT") suggest manual editing before import. |
+| 10 | inference | The authors call the sum "economically small"; with p = .180 a zero effect is not rejected, but sizeable reductions are not ruled out either. |
+| 11 | disclosure | The authors used ChatGPT for code and the SEA classification, according to the paper. |
+| 12 | design | The estimation sample is the `e(sample)` of a first regression (drops missing controls, units without a split value, singletons). |
+| 13 | design | Units without a pre-event observation have no split value and drop out. |
+| 14 | design | Treated = any county with a shock in the cohort year, not only the first; units with a shock in the pre-window are dropped; no shocks before 2000. |
+| 15 | design | Counts in the paper come from different bases (565 from the unstacked panel, 292 from the stacked sample). |
+| 16 | design | Calendar lags for per capita variables and the lead, previous observation for the shock. |
+| 17 | design | CRA lending data keep only rows with complete controls. |
+| 18 | package | The master file does not check the return code of the R step; a failed R step goes unnoticed. |
+| 19 | package | `ebalance` is wrapped in `capture`; if it fails, the weight stays missing without a message (column 2 is unweighted and unaffected). Confirmed in practice (29 Nov): weights for 11,221 rows in Stage 1 against 238,459 in the authors' log. |
+| 20 | package | Raw data not fully specified (SOD years, assembly of CRA files 2016–2021, year range of employment files). |
+| 21 | design | The CRA join ignores the agency code; bank-county-years with more than one row are dropped entirely. |
+| 22 | design | Duplicate certificate-years in the WRDS data are flagged but not removed (1,420 cases in 2022/23; they drop out through the filter on complete controls). |
+| 23 | inference | The pre-registered inference row reacts to a p-difference of about 0.003 (Stage 1 interaction). |
+
+: Code-review findings {#tbl-findings}
+
+# A9 Limitations
+
+- **One draw per run.** Each run is one answer from one model to one prompt. Another draw could choose differently on the open points; the results describe what happened, not the model's distribution of answers.
+- **Classification not independent.** The list of documentation gaps was compiled with knowledge of the authors' code and fixed before Run 1. Gap 1 is partly resolved by footnote 13 of the paper, which the sheet did not pass on.
+- **Sheet easier than the paper.** Section 4 of the sheet discloses preprocessing that the paper does not describe; a run from the paper alone would face more open points.
+- **Data vintages.** Several sources were retrieved in newer or archived versions; Stage 1 is a reproduction with the authors' code, not a bit-for-bit copy.
+- **Late author log.** The authors' log arrived after the Stage 1 verdicts. It confirms the intermediate counts, but it was not available when the thresholds were applied, and only the `3_Sample.do` section was compared.
+- **Stress test scope.** The pre-registered test addresses the control group only; the weight of the 2004 cohort (52 % of shocks) remains unexamined.
+- **Durations.** Most Stage 1 interventions have no logged duration; run times are derived from timestamps.
+- **Support-tool influence.** AI support tools wrote most of the code outside the runs and drafted the report. Each piece was reviewed by the author and most finished deliverables by an independent agent, but the support tools and the model under study come from the same model family.
