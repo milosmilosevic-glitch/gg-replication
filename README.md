@@ -8,7 +8,9 @@ The project reproduces Table 3, column 2 with the authors' code (Stage 1). It le
 
 ## Access
 
-This repository is private. Access is granted on request: please contact the author (Milos Milosevic, WU Vienna; GitHub user milosmilosevic-glitch). Collaborators on a private repository of a personal GitHub account receive write access, so please do not push changes; open an issue instead.
+This repository is public. Questions and comments: please open an issue or contact the author (Milos Milosevic, WU Vienna; GitHub user milosmilosevic-glitch).
+
+The authors' replication package in `02_package/` (including `ComprehensiveLogFile_GG.log`) and the datasheet in `01_paper/` are unchanged copies of the files the Journal of Accounting Research publishes for the paper ("datasheet, code, identifiers, and log files", [zip](https://www.chicagobooth.edu/-/media/research/arc/docs/journal/online-supplements/gg-datasheet-code-identifiers-and-log-files.zip); SHA-256 checked on 1 Dec 2026). The JAR zip also contains `primary_sample_County_FIPSs.csv`, which is not included here.
 
 ## What is not included
 
