@@ -1,16 +1,48 @@
 # Licensed data live outside this folder (~/Documents/gg-data). Safety net:
+# data formats are ignored everywhere; aggregate outputs are allowed one file at a time.
 *.dta
 *.xlsx
+*.xls
 *.csv
-# Exceptions for small aggregated outputs can be added explicitly, e.g.:
-# !07_comparison/*.csv
-# Aggregate results only (coefficients, SE, N, p-values), no micro data:
-!07_comparison/*.csv
-!06_stresstest/*.csv
-!05_stage2/**/*.csv
+*.tsv
+*.dat
+*.log
+*.smcl
+*.rds
+*.RData
+*.parquet
+*.feather
+*.sas7bdat
+*.sav
+*.zip
+*.gz
+
+# Aggregate results only (coefficients, SE, N, p-values, counts), listed by name.
+# Add a new output here explicitly after checking that it holds no micro data.
+!05_stage2/comparison_run1/comparison_table.csv
+!05_stage2/comparison_run1/results_input_run1.csv
+!05_stage2/comparison_run2/comparison_table.csv
+!05_stage2/comparison_run2/results_input_run2.csv
+!05_stage2/diagnosis/diagnosis_results.csv
+!06_stresstest/stresstest_results_stage1.csv
+!07_comparison/TABLE_3_stage1.csv
+!07_comparison/comparison_table.csv
+!07_comparison/results_input.csv
+!07_comparison/results_input_stage1.csv
+# Public file manifest and console logs without micro data
+!03_stage1/bls_archive_manifest.tsv
+!04_runs/schema/county_year_panel_describe.log
+!05_stage2/run1_console_20261126.log
+!05_stage2/run2_console_20261126.log
+!05_stage2/diagnosis/diagnosis_console_20261126.log
+# The authors' published log (part of their replication package)
+!02_package/ComprehensiveLogFile_GG.log
+
+# System and tool files
 .DS_Store
 .Rhistory
-.RData
+~$*
+.claude/settings.local.json
 
 # Not part of the repository (decision 2026-12-01): third-party material not needed
 # to reproduce, the AI scratch folder, and the backup of the slides before the long notes
@@ -19,6 +51,3 @@
 00_admin/WU*.potx
 Claude outputs/
 09_slides/GG_replication_defence_short_notes.pptx
-
-# Office lock files
-~$*

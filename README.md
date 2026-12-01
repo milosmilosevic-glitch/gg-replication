@@ -8,7 +8,7 @@ The project reproduces Table 3, column 2 with the authors' code (Stage 1). It le
 
 ## Access
 
-This repository is private. Access is granted on request: please contact the author (Milos Milosevic, WU Vienna). Collaborators on a private repository of a personal GitHub account receive write access, so please do not push changes; open an issue instead.
+This repository is private. Access is granted on request: please contact the author (Milos Milosevic, WU Vienna; GitHub user milosmilosevic-glitch). Collaborators on a private repository of a personal GitHub account receive write access, so please do not push changes; open an issue instead.
 
 ## What is not included
 
@@ -53,7 +53,7 @@ Software: StataNow 19.5 SE with `reghdfe`, `ftools`, `winsor2`, `unique`, `estou
    Rscript --vanilla run1_script_original.R
    Rscript --vanilla run2_script_original.R
    ```
-   Check the hashes in `05_stage2/*.sha256` first.
+   Check the hashes in `05_stage2/*.sha256` first. `run2_script_original.sha256` names the file by an absolute path on the author's machine, so compare the value by hand (`shasum -a 256 05_stage2/run2_script_original.R`) rather than with `-c`. Likewise, `04_runs/run2_FROZEN.sha256` lists the paper PDF, which is not part of this repository; check that line against your own copy of the paper.
 5. **Diagnosis.** From the folder of `county_year_panel.dta`:
    ```
    Rscript --vanilla <project>/05_stage2/diagnosis/diagnose_stage2.R
